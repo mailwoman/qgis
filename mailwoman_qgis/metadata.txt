@@ -1,0 +1,18 @@
+[general]
+name=Mailwoman
+qgisMinimumVersion=4.2
+qgisMaximumVersion=4.99
+description=Geocode and parse address tables with a Mailwoman server.
+version=0.1.0
+author=Teffen Ellis, Sister Software
+email=teffen@sister.software
+about=Processing algorithms that send an address field to a Mailwoman server (https://mailwoman.post) and write the answers back as features: "Geocode addresses" makes a point layer with the resolution tier (address point, street, postcode or administrative area), parsed components, coordinate source and required attribution of each result; "Parse addresses into components" adds one column per address component, without looking up coordinates. Requirements: a running Mailwoman server. Install Node.js 24.18 or later, then run "npx mailwoman serve --host 127.0.0.1 --port 7788" and set its URL in Plugins > Mailwoman > Mailwoman server. The plugin itself only makes HTTP requests and contains no Mailwoman code; Mailwoman is licensed separately (AGPL-3.0 or commercial).
+tracker=https://github.com/sister-software/qgis-mailwoman/issues
+repository=https://github.com/sister-software/qgis-mailwoman
+homepage=https://github.com/sister-software/qgis-mailwoman#readme
+tags=geocoding,geocoder,address,parsing,openstreetmap,processing
+category=Vector
+experimental=True
+deprecated=False
+hasProcessingProvider=yes
+changelog=0.1.0 First release: Geocode addresses and Parse addresses into components.
