@@ -1,37 +1,33 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Turn the plain ``FieldSpec`` declarations into QGIS fields."""
+"""Turn plain ``FieldSpec`` declarations into QGIS ``QgsFields`` and precomputed index maps."""
 
 from __future__ import annotations
 
 from typing import Iterable
 
 from qgis.core import QgsField, QgsFields
-from qgis.PyQt.QtCore import QMetaType
 
+from .compat import make_qgs_field
 from .results import FieldSpec
-
-_TYPES = {
-    "string": QMetaType.Type.QString,
-    "double": QMetaType.Type.Double,
-    "int": QMetaType.Type.Int,
-}
 
 
 def to_qgs_field(spec: FieldSpec) -> QgsField:
-    field = QgsField(spec.name, _TYPES[spec.kind])
-    field.setComment(spec.comment)
-    return field
+    return make_qgs_field(spec.name, spec.kind, spec.comment)
 
 
 def extend_fields(base: QgsFields, specs: Iterable[FieldSpec]) -> QgsFields:
-    """A copy of ``base`` with the spec fields appended.
+    """Return a copy of ``base`` with missing ``specs`` fields appended.
 
-    A spec whose name already exists in ``base`` replaces nothing; the input column keeps its name and
-    the output column is written under the same name, so re-running the algorithm on its own output
-    overwrites the previous values.
+    Existing fields with the same name are preserved in place so re-running an
+    algorithm on its own output overwrites values without creating duplicate columns.
     """
     fields = QgsFields(base)
     for spec in specs:
-        if fields.indexFromName(spec.name) < 0:
+        if fields.indexOf(spec.name) < 0:
             fields.append(to_qgs_field(spec))
     return fields
+
+
+def build_field_index_map(fields: QgsFields, specs: Iterable[FieldSpec]) -> dict[str, int]:
+    """Precompute ``{field_name: index}`` once before feature iteration."""
+    return {spec.name: fields.indexOf(spec.name) for spec in specs}

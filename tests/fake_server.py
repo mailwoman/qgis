@@ -1,31 +1,29 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""A stand-in Mailwoman server for tests.
-
-It answers /health, /v1/parse, /v1/geocode and /v1/batch with the shapes the real server
-returns (see the Mailwoman "Run the API server" tutorial), from a small fixed table.
-"""
+"""HTTP/1.1 keep-alive stand-in Mailwoman server for unit and headless QGIS tests."""
 
 from __future__ import annotations
 
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
 from urllib.parse import parse_qs, urlparse
 
-KNOWN = {
+KNOWN_GEOCODES: dict[str, dict[str, Any]] = {
     "233 S Wacker Dr, Chicago, IL 60606": {
-        "lat": 41.837235,
-        "lon": -87.685969,
-        "resolution_tier": "admin",
-        "epistemic_status": "observed",
-        "uncertainty_m": None,
+        "lat": 41.878876,
+        "lon": -87.635915,
+        "resolution_tier": "address_point",
+        "epistemic_status": "designated",
+        "uncertainty_m": 4.0,
         "house_number": "233",
         "street": "S Wacker Dr",
+        "unit": None,
         "locality": "Chicago",
         "region": "IL",
         "postcode": "60606",
         "countryCode": "US",
-        "coordinate_source": None,
+        "coordinate_source": {"source": "cook_county:us-il", "release": "2026-09-01"},
     },
     "12 Queen Street, Auckland": {
         "lat": -36.8446,
@@ -35,15 +33,31 @@ KNOWN = {
         "uncertainty_m": 5.0,
         "house_number": "12",
         "street": "Queen Street",
+        "unit": "Suite 4",
         "locality": "Auckland",
         "region": None,
-        "postcode": None,
+        "postcode": "1010",
         "countryCode": "NZ",
         "coordinate_source": {"source": "openstreetmap:nz", "release": "2026-08-06"},
     },
+    "1600 Pennsylvania Ave NW, Washington, DC 20500": {
+        "lat": 38.897676,
+        "lon": -77.03653,
+        "resolution_tier": "address_point",
+        "epistemic_status": "designated",
+        "uncertainty_m": 2.0,
+        "house_number": "1600",
+        "street": "Pennsylvania Ave NW",
+        "unit": None,
+        "locality": "Washington",
+        "region": "DC",
+        "postcode": "20500",
+        "countryCode": "US",
+        "coordinate_source": None,
+    },
 }
 
-PARSES = {
+KNOWN_PARSES: dict[str, list[dict[str, str]]] = {
     "1 madison ave madison wi 53703": [
         {"tag": "house_number", "value": "1"},
         {"tag": "street", "value": "Madison"},
@@ -52,22 +66,114 @@ PARSES = {
         {"tag": "region", "value": "WI"},
         {"tag": "postcode", "value": "53703"},
     ],
+    "233 S Wacker Dr, Chicago, IL 60606": [
+        {"tag": "house_number", "value": "233"},
+        {"tag": "street", "value": "S Wacker Dr"},
+        {"tag": "locality", "value": "Chicago"},
+        {"tag": "region", "value": "IL"},
+        {"tag": "postcode", "value": "60606"},
+    ],
 }
 
+KNOWN_REVERSE: list[tuple[float, float, dict[str, Any]]] = [
+    (
+        40.7128,
+        -74.0060,
+        {
+            "containment": "polygon",
+            "hierarchy": [
+                {"id": 85977539, "name": "New York", "placetype": "locality", "country": "US", "lat": 40.7128, "lon": -74.0060},
+                {"id": 85688543, "name": "New York", "placetype": "region", "country": "US", "lat": 42.9, "lon": -75.5},
+                {"id": 85633793, "name": "United States", "placetype": "country", "country": "US", "lat": 39.8, "lon": -98.5},
+            ],
+        },
+    ),
+    (
+        51.5074,
+        -0.1278,
+        {
+            "containment": "polygon",
+            "hierarchy": [
+                {"id": 101750367, "name": "London", "placetype": "locality", "country": "GB", "lat": 51.5074, "lon": -0.1278},
+                {"id": 85683823, "name": "England", "placetype": "region", "country": "GB", "lat": 52.35, "lon": -1.17},
+                {"id": 85633159, "name": "United Kingdom", "placetype": "country", "country": "GB", "lat": 54.0, "lon": -2.0},
+            ],
+        },
+    ),
+    (
+        48.8566,
+        2.3522,
+        {
+            "containment": "approximate",
+            "hierarchy": [
+                {"id": 101751119, "name": "Paris", "placetype": "locality", "country": "FR", "lat": 48.8566, "lon": 2.3522},
+                {"id": 85683497, "name": "Île-de-France", "placetype": "region", "country": "FR", "lat": 48.85, "lon": 2.35},
+                {"id": 85633147, "name": "France", "placetype": "country", "country": "FR", "lat": 46.2, "lon": 2.2},
+            ],
+        },
+    ),
+]
 
-def geocode_result(address: str) -> dict:
-    base = {
+AUTOCOMPLETE_INDEX: list[dict[str, Any]] = [
+    {
+        "id": 85977539,
+        "value": "New York, NY",
+        "label": "New York, NY, United States",
+        "subtitle": "New York, United States",
+        "placetype": "locality",
+        "country": "US",
+        "lat": 40.7128,
+        "lon": -74.0060,
+    },
+    {
+        "id": 101750367,
+        "value": "London",
+        "label": "London, United Kingdom",
+        "subtitle": "England, United Kingdom",
+        "placetype": "locality",
+        "country": "GB",
+        "lat": 51.5074,
+        "lon": -0.1278,
+    },
+]
+
+
+def geocode_result(address: str) -> dict[str, Any]:
+    if address.startswith("Bench "):
+        # Deterministic fast benchmark address: "Bench <n>, Testville, US"
+        try:
+            idx = int(address.split()[1].rstrip(","))
+        except (IndexError, ValueError):
+            idx = 0
+        return {
+            "input": address,
+            "lat": 40.0 + (idx % 1000) * 0.0001,
+            "lon": -88.0 + (idx // 1000) * 0.001,
+            "resolution_tier": "address_point",
+            "epistemic_status": "designated",
+            "uncertainty_m": 3.0,
+            "house_number": str(idx),
+            "street": "Bench Ave",
+            "unit": None,
+            "locality": "Testville",
+            "region": "IL",
+            "postcode": f"{60000 + (idx % 999):05d}",
+            "countryCode": "US",
+            "coordinate_source": None,
+        }
+
+    base: dict[str, Any] = {
         "input": address,
         "components": {},
-        "dropped_components": None,
-        "unfollowed_components": None,
         "lat": None,
         "lon": None,
         "resolution_tier": "admin",
-        "epistemic_status": "observed",
+        "epistemic_status": "unresolved",
         "uncertainty_m": None,
         "house_number": None,
         "street": None,
+        "unit": None,
+        "venue": None,
         "locality": None,
         "region": None,
         "postcode": None,
@@ -76,56 +182,174 @@ def geocode_result(address: str) -> dict:
         "hierarchy": [],
         "candidates": [],
     }
-    base.update(KNOWN.get(address, {}))
+    base.update(KNOWN_GEOCODES.get(address, {}))
     return base
 
 
-class Handler(BaseHTTPRequestHandler):
-    requests: list[tuple[str, str, object]] = []
-    batch_max = 500
+def reverse_result(lat: float, lon: float) -> dict[str, Any]:
+    for ref_lat, ref_lon, payload in KNOWN_REVERSE:
+        if abs(lat - ref_lat) < 0.05 and abs(lon - ref_lon) < 0.05:
+            return {"lat": lat, "lon": lon, **payload}
+    return {"lat": lat, "lon": lon, "containment": "approximate", "hierarchy": []}
 
-    def log_message(self, *args):  # silence test output
+
+class _FakeHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = True
+
+    def __init__(self, addr: tuple[str, int], handler_cls: type[BaseHTTPRequestHandler], state: _ServerState) -> None:
+        self.state = state
+        super().__init__(addr, handler_cls)
+
+    def get_request(self):
+        conn, client_addr = super().get_request()
+        with self.state.lock:
+            self.state.connections_opened += 1
+        return conn, client_addr
+
+
+class _ServerState:
+    def __init__(
+        self,
+        *,
+        batch_max: int = 500,
+        enable_parse_batch: bool = True,
+        enable_autocomplete: bool = True,
+        required_token: str | None = None,
+        transient_failures: dict[str, list[int]] | None = None,
+    ) -> None:
+        self.lock = threading.Lock()
+        self.requests: list[tuple[str, str, Any, dict[str, str]]] = []
+        self.connections_opened = 0
+        self.batch_max = batch_max
+        self.enable_parse_batch = enable_parse_batch
+        self.enable_autocomplete = enable_autocomplete
+        self.required_token = required_token
+        self.transient_failures: dict[str, list[int]] = {
+            k: list(v) for k, v in (transient_failures or {}).items()
+        }
+
+
+class _Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *args: Any) -> None:
         pass
 
-    def _send(self, status: int, payload: object) -> None:
-        body = json.dumps(payload).encode()
+    @property
+    def _state(self) -> _ServerState:
+        return self.server.state  # type: ignore[attr-defined]
+
+    def _send(self, status: int, payload: object, extra_headers: dict[str, str] | None = None) -> None:
+        body = json.dumps(payload).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
+        self.send_header("Connection", "keep-alive")
+        if extra_headers:
+            for k, v in extra_headers.items():
+                self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)
 
-    def _body(self) -> object:
+    def _read_json(self) -> Any:
         length = int(self.headers.get("Content-Length") or 0)
-        return json.loads(self.rfile.read(length) or b"null")
+        raw = self.rfile.read(length) if length > 0 else b""
+        return json.loads(raw.decode("utf-8")) if raw else {}
 
-    def do_GET(self):  # noqa: N802
+    def _check_auth_and_transient(self, path: str) -> bool:
+        state = self._state
+        if state.required_token is not None:
+            auth = self.headers.get("Authorization")
+            if auth != f"Bearer {state.required_token}":
+                self._send(401, {"error": "unauthorized", "detail": "valid Bearer token required"})
+                return False
+        with state.lock:
+            queue = state.transient_failures.get(path)
+            if queue:
+                fail_status = queue.pop(0)
+                self._send(fail_status, {"error": f"injected {fail_status}"}, {"Retry-After": "0"})
+                return False
+        return True
+
+    def _record(self, method: str, path: str, payload: Any) -> None:
+        hdrs = {k.lower(): v for k, v in self.headers.items()}
+        with self._state.lock:
+            self._state.requests.append((method, path, payload, hdrs))
+
+    def do_GET(self) -> None:  # noqa: N802
         url = urlparse(self.path)
-        Handler.requests.append(("GET", url.path, url.query))
+        self._record("GET", url.path, url.query)
+        if not self._check_auth_and_transient(url.path):
+            return
+
         if url.path == "/health":
-            self._send(200, {"status": "ok", "uptime_s": 1, "model": {"name": "neural-weights-en-us", "version": "test"}})
+            self._send(200, {"status": "ok", "uptime_s": 1, "model": {"name": "mailwoman-test", "version": "1.0.0"}})
         elif url.path == "/v1/parse":
             address = parse_qs(url.query).get("address", [""])[0]
             if address == "boom":
                 self._send(500, {"error": "internal error", "detail": "test failure"})
                 return
-            self._send(200, {"input": address, "components": PARSES.get(address, [{"tag": "locality", "value": address}])})
+            self._send(200, {"input": address, "components": KNOWN_PARSES.get(address, [{"tag": "locality", "value": address}])})
+        elif url.path == "/v1/reverse":
+            qs = parse_qs(url.query)
+            try:
+                lat = float(qs["lat"][0])
+                lon = float(qs["lon"][0])
+            except (KeyError, ValueError):
+                self._send(400, {"error": "lat and lon are required"})
+                return
+            if lat == 0.0 and lon == 0.0:
+                self._send(500, {"error": "reverse failed", "detail": "null island test"})
+                return
+            self._send(200, reverse_result(lat, lon))
+        elif url.path == "/v1/autocomplete":
+            if not self._state.enable_autocomplete:
+                self._send(404, {"error": "not found"})
+                return
+            qs = parse_qs(url.query)
+            q = qs.get("q", [""])[0].lower()
+            matches = [item for item in AUTOCOMPLETE_INDEX if q in item["label"].lower()]
+            self._send(200, {"query": q, "suggestions": matches, "attribution": "", "license": ""})
         else:
             self._send(404, {"error": "not found"})
 
-    def do_POST(self):  # noqa: N802
+    def do_POST(self) -> None:  # noqa: N802
         url = urlparse(self.path)
-        body = self._body()
-        Handler.requests.append(("POST", url.path, body))
+        body = self._read_json()
+        self._record("POST", url.path, body)
+        if not self._check_auth_and_transient(url.path):
+            return
+
         if url.path == "/v1/geocode":
             self._send(200, geocode_result(body["address"]))
         elif url.path == "/v1/batch":
             addresses = body["addresses"]
-            if len(addresses) > Handler.batch_max:
-                self._send(413, {"error": f"batch too large: {len(addresses)} > {Handler.batch_max}", "detail": None})
+            if len(addresses) > self._state.batch_max:
+                self._send(413, {"error": f"batch too large: {len(addresses)} > {self._state.batch_max}", "detail": None})
                 return
             results = [
                 {"input": a, "error": "row failed"} if a == "boom" else geocode_result(a) for a in addresses
+            ]
+            self._send(200, {"results": results})
+        elif url.path == "/v1/parse":
+            address = body.get("address", "")
+            if address == "boom":
+                self._send(500, {"error": "internal error", "detail": "test failure"})
+                return
+            self._send(200, {"input": address, "components": KNOWN_PARSES.get(address, [{"tag": "locality", "value": address}])})
+        elif url.path == "/v1/parse/batch":
+            if not self._state.enable_parse_batch:
+                self._send(404, {"error": "not found"})
+                return
+            addresses = body["addresses"]
+            if len(addresses) > self._state.batch_max:
+                self._send(413, {"error": f"batch too large: {len(addresses)} > {self._state.batch_max}"})
+                return
+            results = [
+                {"input": a, "error": "parse row failed"}
+                if a == "boom"
+                else {"input": a, "components": KNOWN_PARSES.get(a, [{"tag": "locality", "value": a}])}
+                for a in addresses
             ]
             self._send(200, {"results": results})
         else:
@@ -133,19 +357,47 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class FakeServer:
-    def __enter__(self) -> "FakeServer":
-        Handler.requests = []
-        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
+    """Context manager running an HTTP/1.1 keep-alive mock Mailwoman API server."""
+
+    def __init__(
+        self,
+        *,
+        batch_max: int = 500,
+        enable_parse_batch: bool = True,
+        enable_autocomplete: bool = True,
+        required_token: str | None = None,
+        transient_failures: dict[str, list[int]] | None = None,
+    ) -> None:
+        self.state = _ServerState(
+            batch_max=batch_max,
+            enable_parse_batch=enable_parse_batch,
+            enable_autocomplete=enable_autocomplete,
+            required_token=required_token,
+            transient_failures=transient_failures,
+        )
+        self.httpd: _FakeHTTPServer | None = None
+        self.thread: threading.Thread | None = None
+        self.url = ""
+
+    def __enter__(self) -> FakeServer:
+        self.httpd = _FakeHTTPServer(("127.0.0.1", 0), _Handler, self.state)
+        self.thread = threading.Thread(target=self.httpd.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
         self.thread.start()
         host, port = self.httpd.server_address
         self.url = f"http://{host}:{port}"
         return self
 
-    def __exit__(self, *exc) -> None:
-        self.httpd.shutdown()
-        self.httpd.server_close()
+    def __exit__(self, *exc: object) -> None:
+        if self.httpd is not None:
+            self.httpd.shutdown()
+            self.httpd.server_close()
 
     @property
-    def requests(self):
-        return Handler.requests
+    def requests(self) -> list[tuple[str, str, Any, dict[str, str]]]:
+        with self.state.lock:
+            return list(self.state.requests)
+
+    @property
+    def connections_opened(self) -> int:
+        with self.state.lock:
+            return self.state.connections_opened

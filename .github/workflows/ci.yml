@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  unit-and-package:
+    name: Pure-Python unit tests & packaging
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Run pure-Python unit tests
+        run: python3 -m unittest discover -s tests -p "test_*.py" -v
+      - name: Build and validate QGIS plugin archive
+        run: python3 scripts/package.py --check
+      - name: Upload plugin zip artifact
+        if: matrix.python-version == '3.12'
+        uses: actions/upload-artifact@v4
+        with:
+          name: mailwoman_qgis.zip
+          path: dist/mailwoman_qgis.zip
+
+  qgis-headless:
+    name: Headless QGIS (${{ matrix.label }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: "QGIS 3.34 (Qt5)"
+            image: qgis/qgis:3.34
+          - label: "QGIS LTR 3.44 (Qt5)"
+            image: qgis/qgis:ltr
+          - label: "QGIS 4.4 Latest (Qt6)"
+            image: qgis/qgis:latest
+    container:
+      image: ${{ matrix.image }}
+      env:
+        QT_QPA_PLATFORM: offscreen
+        XDG_RUNTIME_DIR: /tmp/runtime-qgis
+    steps:
+      - uses: actions/checkout@v4
+      - name: Print QGIS and Qt runtime versions
+        run: |
+          mkdir -p /tmp/runtime-qgis
+          python3 -c "import sys; from qgis.core import Qgis; from qgis.PyQt.QtCore import QT_VERSION_STR; print('Python:', sys.version.split()[0], 'QGIS:', Qgis.QGIS_VERSION, 'Qt:', QT_VERSION_STR)"
+      - name: Run full test suite and 10k streaming benchmark in headless QGIS
+        run: python3 -m unittest discover -s tests -p "test_*.py" -v

@@ -1,22 +1,29 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Plugin entry point: registers the Processing provider and a settings dialog."""
+"""Plugin entry point: registers Processing provider, Locator filter, and Options tab."""
 
 from __future__ import annotations
 
-from qgis.core import QgsApplication
-from qgis.PyQt.QtGui import QAction
-from qgis.PyQt.QtWidgets import QInputDialog, QLineEdit, QMessageBox
+import os
+from typing import Any
 
-from . import settings
-from .client import MailwomanError
+from qgis.core import QgsApplication
+from qgis.PyQt.QtGui import QIcon
+
+from .compat import QAction
+from .locator import MailwomanLocatorFilter
+from .options import MailwomanOptionsFactory
 from .provider import MailwomanProvider
+
+_ICON_PATH = os.path.join(os.path.dirname(__file__), "icon.svg")
 
 
 class MailwomanPlugin:
-    def __init__(self, iface) -> None:
+    def __init__(self, iface: Any) -> None:
         self.iface = iface
         self.provider: MailwomanProvider | None = None
-        self.action: QAction | None = None
+        self.locator_filter: MailwomanLocatorFilter | None = None
+        self.options_factory: MailwomanOptionsFactory | None = None
+        self.settings_action: QAction | None = None
 
     def initProcessing(self) -> None:
         self.provider = MailwomanProvider()
@@ -24,39 +31,33 @@ class MailwomanPlugin:
 
     def initGui(self) -> None:
         self.initProcessing()
-        self.action = QAction("Mailwoman server…", self.iface.mainWindow())
-        self.action.triggered.connect(self.configure)
-        self.iface.addPluginToMenu("&Mailwoman", self.action)
+
+        self.options_factory = MailwomanOptionsFactory()
+        self.iface.registerOptionsWidgetFactory(self.options_factory)
+
+        self.locator_filter = MailwomanLocatorFilter(self.iface)
+        self.iface.registerLocatorFilter(self.locator_filter)
+
+        self.settings_action = QAction(QIcon(_ICON_PATH), "Mailwoman Settings…", self.iface.mainWindow())
+        self.settings_action.triggered.connect(self.open_settings)
+        self.iface.addPluginToMenu("&Mailwoman", self.settings_action)
+
+    def open_settings(self) -> None:
+        show_options = getattr(self.iface, "showOptionsDialog", None)
+        if callable(show_options):
+            show_options(self.iface.mainWindow(), currentPage="Mailwoman")
 
     def unload(self) -> None:
-        if self.action is not None:
-            self.iface.removePluginMenu("&Mailwoman", self.action)
-            self.action = None
+        if self.settings_action is not None:
+            self.iface.removePluginMenu("&Mailwoman", self.settings_action)
+            self.settings_action = None
+        if self.locator_filter is not None:
+            self.locator_filter.clear_marker()
+            self.iface.deregisterLocatorFilter(self.locator_filter)
+            self.locator_filter = None
+        if self.options_factory is not None:
+            self.iface.unregisterOptionsWidgetFactory(self.options_factory)
+            self.options_factory = None
         if self.provider is not None:
             QgsApplication.processingRegistry().removeProvider(self.provider)
             self.provider = None
-
-    def configure(self) -> None:
-        parent = self.iface.mainWindow()
-        value, ok = QInputDialog.getText(
-            parent,
-            "Mailwoman server",
-            "URL of the Mailwoman server (started with: npx mailwoman serve --host 127.0.0.1 --port 7788):",
-            QLineEdit.EchoMode.Normal,
-            settings.endpoint(),
-        )
-        if not ok or not value.strip():
-            return
-        try:
-            client = settings.client(value)
-            health = client.health()
-        except (ValueError, MailwomanError) as error:
-            QMessageBox.warning(parent, "Mailwoman server", f"Could not use {value}:\n{error}")
-            return
-        settings.set_endpoint(client.endpoint)
-        model = (health or {}).get("model") or {}
-        QMessageBox.information(
-            parent,
-            "Mailwoman server",
-            f"Connected to {client.endpoint}\nModel: {model.get('name')} {model.get('version')}",
-        )

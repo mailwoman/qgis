@@ -1,27 +1,35 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Processing algorithm: geocode an address field into a point layer."""
+"""Processing algorithm: stream-geocode an address layer into WGS 84 points."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from typing import Any, Iterator
+
 from qgis.core import (
-    Qgis,
     QgsCoordinateReferenceSystem,
     QgsFeature,
-    QgsFeatureSink,
     QgsGeometry,
     QgsPointXY,
-    QgsProcessing,
     QgsProcessingException,
     QgsProcessingParameterBoolean,
     QgsProcessingParameterFeatureSink,
 )
 
 from ..client import MailwomanError
-from ..fields import extend_fields
+from ..compat import SINK_FLAG_FAST_INSERT, SOURCE_TYPE_VECTOR, SOURCE_TYPE_VECTOR_POINT, WKB_TYPE_POINT
+from ..fields import build_field_index_map, extend_fields
 from ..results import GEOCODE_FIELDS, geocode_attributes
+from ..streaming import BoundedLRUCache, ProgressThrottler, iter_chunks, stream_batches
 from .base import MailwomanAlgorithm, address_text
 
 WGS84 = "EPSG:4326"
+
+
+@dataclass
+class _GeocodeInputRow:
+    input_attrs: list[Any]
+    address: str
 
 
 class GeocodeAlgorithm(MailwomanAlgorithm):
@@ -35,108 +43,156 @@ class GeocodeAlgorithm(MailwomanAlgorithm):
 
     def shortHelpString(self) -> str:
         return (
-            "Geocodes the addresses in a text field with a Mailwoman server and writes a point layer "
-            "in WGS 84.\n\n"
-            "Each feature keeps its input attributes and gets Mailwoman's answer in fields prefixed "
-            "mw_: the resolution tier (address point, street, postcode or administrative area), the "
-            "parsed components, the data source of the coordinate, and the credit that source requires.\n\n"
-            "Addresses are sent in batches of up to 500 per request (see the plugin settings). "
-            "Rows that could not be geocoded keep a NULL geometry and mw_status no_match or error, "
-            "unless 'Keep rows without a match' is unchecked.\n\n"
-            "Requires a running Mailwoman server (mailwoman serve)."
+            "Geocodes addresses evaluated from a field or QGIS expression (for example "
+            "\"address\" or concat(\"street\", ', ', \"city\", ' ', \"postcode\")) using a Mailwoman "
+            "server and writes a WGS 84 (EPSG:4326) point layer.\n\n"
+            "Features are streamed in bounded chunks with concurrent batch HTTP requests so large "
+            "layers run with constant memory. Each output feature preserves input attributes and "
+            "appends Mailwoman columns (mw_house_number, mw_street, mw_unit, mw_locality, "
+            "mw_region, mw_postcode, mw_country, mw_resolution_tier, mw_epistemic_status, mw_error)."
         )
 
-    def createInstance(self):
+    def createInstance(self) -> GeocodeAlgorithm:
         return GeocodeAlgorithm()
 
-    def initAlgorithm(self, config=None) -> None:
-        self.add_common_parameters([Qgis.ProcessingSourceType.Vector])
+    def initAlgorithm(self, config: Any = None) -> None:
+        self.add_address_parameters([SOURCE_TYPE_VECTOR])
         self.addParameter(
             QgsProcessingParameterBoolean(self.KEEP_UNMATCHED, "Keep rows without a match", defaultValue=True)
         )
-        self.addParameter(
-            QgsProcessingParameterFeatureSink(self.OUTPUT, "Geocoded", Qgis.ProcessingSourceType.VectorPoint)
-        )
+        self.addParameter(QgsProcessingParameterFeatureSink(self.OUTPUT, "Geocoded", SOURCE_TYPE_VECTOR_POINT))
 
-    def processAlgorithm(self, parameters, context, feedback):
+    def processAlgorithm(self, parameters: dict[str, Any], context: Any, feedback: Any) -> dict[str, Any]:
         source = self.parameterAsSource(parameters, self.INPUT, context)
         if source is None:
             raise QgsProcessingException(self.invalidSourceError(parameters, self.INPUT))
-        address_field = self.parameterAsString(parameters, self.ADDRESS_FIELD, context)
-        keep_unmatched = self.parameterAsBoolean(parameters, self.KEEP_UNMATCHED, context)
-        client = self.client_for(parameters, context)
 
-        try:
-            health = client.health()
-        except MailwomanError as error:
-            raise QgsProcessingException(str(error)) from error
-        model = (health or {}).get("model") or {}
-        feedback.pushInfo(f"Mailwoman server {client.endpoint}: model {model.get('name')} {model.get('version')}")
+        expression, expr_context = self.prepare_expression(parameters, context, source)
+        keep_unmatched = self.parameterAsBoolean(parameters, self.KEEP_UNMATCHED, context)
+        country = self.resolve_country(parameters, context)
+        batch_size = self.resolve_batch_size(parameters, context)
+        concurrency = self.resolve_concurrency(parameters, context)
 
         fields = extend_fields(source.fields(), GEOCODE_FIELDS)
+        out_field_index = build_field_index_map(fields, GEOCODE_FIELDS)
         sink, dest_id = self.parameterAsSink(
             parameters,
             self.OUTPUT,
             context,
             fields,
-            Qgis.WkbType.Point,
+            WKB_TYPE_POINT,
             QgsCoordinateReferenceSystem(WGS84),
         )
         if sink is None:
             raise QgsProcessingException(self.invalidSinkError(parameters, self.OUTPUT))
 
-        features = list(source.getFeatures())
-        total = len(features)
-        if total == 0:
-            return {self.OUTPUT: dest_id}
-
-        # Send only distinct, non-empty addresses; empty rows are written without a request.
-        addresses = [address_text(f[address_field]) for f in features]
-        unique = list(dict.fromkeys(a for a in addresses if a))
-        answers: dict[str, tuple[dict | None, str | None]] = {}
-
-        from .. import settings  # read at run time so a settings change applies without a reload
-
-        batch_size = settings.batch_size()
-        sent = 0
-        try:
-            for row in client.batch_all(unique, batch_size=batch_size, is_canceled=feedback.isCanceled):
-                answers[row.input] = (row.result, row.error)
-                sent += 1
-                if sent % batch_size == 0 or sent == len(unique):
-                    feedback.setProgress(80.0 * sent / max(1, len(unique)))
-        except MailwomanError as error:
-            raise QgsProcessingException(str(error)) from error
-        if feedback.isCanceled():
-            return {self.OUTPUT: dest_id}
+        total = source.featureCount()
+        input_count = source.fields().count()
+        total_fields = fields.count()
+        throttler = ProgressThrottler(feedback.setProgress, min_delta_percent=1.0, min_interval_s=0.1)
+        cache: BoundedLRUCache[str, tuple[dict[str, Any] | None, str | None]] = BoundedLRUCache(maxsize=10_000)
 
         counts = {"ok": 0, "no_match": 0, "error": 0}
-        input_count = source.fields().count()
-        for index, (feature, address) in enumerate(zip(features, addresses)):
-            if feedback.isCanceled():
-                break
-            if address:
-                result, error = answers.get(address, (None, "Not geocoded"))
+        processed = 0
+        sent_unique = 0
+
+        def _row_stream() -> Iterator[_GeocodeInputRow]:
+            for feature in source.getFeatures():
+                if feedback.isCanceled():
+                    return
+                expr_context.setFeature(feature)
+                addr = address_text(expression.evaluate(expr_context))
+                yield _GeocodeInputRow(input_attrs=list(feature.attributes())[:input_count], address=addr)
+
+        with self.client_for(parameters, context) as client:
+            try:
+                health = client.health()
+            except MailwomanError as error:
+                raise QgsProcessingException(str(error)) from error
+            model = health.get("model") if isinstance(health.get("model"), dict) else {}
+            if model:
+                feedback.pushInfo(f"Mailwoman server {client.endpoint}: model {model.get('name')} {model.get('version')}")
             else:
-                result, error = None, "Empty address"
-            values = geocode_attributes(result, error)
-            counts[values["mw_status"]] += 1
-            if values["mw_status"] != "ok" and not keep_unmatched:
-                continue
+                feedback.pushInfo(f"Mailwoman server {client.endpoint}: ready")
 
-            out = QgsFeature(fields)
-            attributes = list(feature.attributes())[:input_count]
-            attributes += [None] * (fields.count() - len(attributes))
-            out.setAttributes(attributes)
-            for name, value in values.items():
-                out.setAttribute(fields.indexFromName(name), value)
-            if values["mw_status"] == "ok":
-                out.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(values["mw_lon"], values["mw_lat"])))
-            sink.addFeature(out, QgsFeatureSink.Flag.FastInsert)
-            feedback.setProgress(80.0 + 20.0 * (index + 1) / total)
+            def _process_chunk(chunk: list[_GeocodeInputRow]) -> dict[str, tuple[dict[str, Any] | None, str | None]]:
+                unique_queries: list[str] = []
+                seen: set[str] = set()
+                chunk_answers: dict[str, tuple[dict[str, Any] | None, str | None]] = {}
+                for item in chunk:
+                    addr = item.address
+                    if not addr or addr in seen:
+                        continue
+                    seen.add(addr)
+                    hit, cached = cache.get(addr)
+                    if hit and cached is not None:
+                        chunk_answers[addr] = cached
+                    else:
+                        unique_queries.append(addr)
 
+                if unique_queries:
+                    rows = client.geocode_batch(unique_queries, country=country)
+                    for row in rows:
+                        chunk_answers[row.input] = (row.result, row.error)
+                return chunk_answers
+
+            def _write_chunk(
+                chunk: list[_GeocodeInputRow],
+                chunk_answers: dict[str, tuple[dict[str, Any] | None, str | None]],
+            ) -> None:
+                nonlocal processed, sent_unique
+                for addr, pair in chunk_answers.items():
+                    hit, _ = cache.get(addr)
+                    if not hit:
+                        cache.put(addr, pair)
+                        sent_unique += 1
+
+                for item in chunk:
+                    if feedback.isCanceled():
+                        break
+                    if item.address:
+                        result, error = chunk_answers.get(item.address, (None, "Not geocoded"))
+                    else:
+                        result, error = None, "Empty address"
+
+                    values = geocode_attributes(result, error)
+                    counts[values["mw_status"]] += 1
+                    processed += 1
+
+                    if values["mw_status"] != "ok" and not keep_unmatched:
+                        continue
+
+                    out = QgsFeature(fields)
+                    attrs = list(item.input_attrs)
+                    if len(attrs) < total_fields:
+                        attrs.extend([None] * (total_fields - len(attrs)))
+                    for name, value in values.items():
+                        idx = out_field_index[name]
+                        if idx >= 0:
+                            attrs[idx] = value
+                    out.setAttributes(attrs)
+                    if values["mw_status"] == "ok":
+                        out.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(values["mw_lon"], values["mw_lat"])))
+                    sink.addFeature(out, SINK_FLAG_FAST_INSERT)
+
+                if total > 0:
+                    throttler.update(100.0 * processed / total)
+
+            try:
+                stream_batches(
+                    iter_chunks(_row_stream(), batch_size),
+                    _process_chunk,
+                    _write_chunk,
+                    max_workers=concurrency,
+                    is_canceled=feedback.isCanceled,
+                )
+            except MailwomanError as error:
+                raise QgsProcessingException(str(error)) from error
+
+        if not feedback.isCanceled():
+            throttler.update(100.0, force=True)
         feedback.pushInfo(
             f"{counts['ok']} geocoded, {counts['no_match']} without a match, {counts['error']} errors "
-            f"({len(unique)} distinct addresses sent)"
+            f"({processed} rows processed, {sent_unique} distinct addresses requested)"
         )
         return {self.OUTPUT: dest_id}
