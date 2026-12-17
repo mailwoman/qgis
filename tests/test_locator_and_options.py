@@ -27,10 +27,11 @@ class TestLocatorAndOptionsMetadata(unittest.TestCase):
         parser = configparser.ConfigParser()
         parser.read(meta_path, encoding="utf-8")
         general = parser["general"]
-        self.assertEqual(general["version"], "1.0.0")
+        self.assertEqual(general["version"], "1.0.1")
         self.assertEqual(general["qgisMinimumVersion"], "3.34")
         self.assertEqual(general["qgisMaximumVersion"], "4.99")
-        self.assertEqual(general["supportsQt6"], "True")
+        self.assertNotIn("supportsQt6", general)
+        self.assertEqual(general["email"], "hello@sister.software")
         self.assertEqual(general["repository"], "https://github.com/mailwoman/qgis")
         self.assertEqual(general["tracker"], "https://github.com/mailwoman/qgis/issues")
         self.assertEqual(general["homepage"], "https://mailwoman.post")

@@ -1,12 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Mailwoman">
-  <defs>
-    <linearGradient id="mw-bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#1d4ed8"/>
-      <stop offset="100%" stop-color="#0f766e"/>
-    </linearGradient>
-  </defs>
-  <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#mw-bg)"/>
-  <path d="M32 13c-9.4 0-17 7.4-17 16.5 0 11.4 13.7 21.8 15.8 23.3a2 2 0 0 0 2.4 0C35.3 51.3 49 40.9 49 29.5 49 20.4 41.4 13 32 13z" fill="#ffffff" fill-opacity="0.96"/>
-  <rect x="22" y="23" width="20" height="14" rx="2.5" fill="none" stroke="#1d4ed8" stroke-width="2.4"/>
-  <path d="M23.2 24.5L32 31.2l8.8-6.7" fill="none" stroke="#0f766e" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Mailwoman">
+  <rect x="8" y="8" width="104" height="104" rx="18" fill="#ff00b0"></rect>
+  <g fill="#ffffff">
+    <rect x="30" y="36" width="60" height="12" rx="2"></rect>
+    <rect x="30" y="56" width="60" height="12" rx="2"></rect>
+    <rect x="54" y="56" width="12" height="28" rx="2"></rect>
+  </g>
 </svg>

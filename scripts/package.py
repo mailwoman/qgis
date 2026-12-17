@@ -33,7 +33,6 @@ REQUIRED_METADATA_KEYS = (
     "tracker",
     "homepage",
     "icon",
-    "supportsQt6",
 )
 
 
