@@ -480,8 +480,12 @@ class TestQgisHeadless(unittest.TestCase):
         self.assertIn("npx mailwoman serve", welcome.commands_edit.toPlainText())
 
         # Full plugin initGui() / unload() lifecycle leaves no leaked registrations.
-        # Temporarily remove class-level provider so initGui registers its own cleanly.
-        self.qgs.processingRegistry().removeProvider(self.provider)
+        # removeProvider deletes the C++ QgsProcessingProvider instance, so recreate
+        # the class-level provider afterward for subsequent tests.
+        from mailwoman.provider import MailwomanProvider
+
+        self.qgs.processingRegistry().removeProvider(type(self).provider)
+        type(self).provider = None
         try:
             plugin = MailwomanPlugin(iface)
             plugin.initGui()
@@ -494,7 +498,8 @@ class TestQgisHeadless(unittest.TestCase):
             self.assertEqual(len(iface.locator_filters), 0)
             self.assertEqual(len(iface.options_factories), 0)
         finally:
-            self.qgs.processingRegistry().addProvider(self.provider)
+            type(self).provider = MailwomanProvider()
+            self.qgs.processingRegistry().addProvider(type(self).provider)
 
     def test_unreachable_server_fails_geocode(self) -> None:
         alg = self.qgs.processingRegistry().createAlgorithmById("mailwoman:geocode")
