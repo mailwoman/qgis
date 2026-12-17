@@ -33,6 +33,8 @@ try:
 except ImportError:
     HAS_QGIS = False
 
+from mailwoman.client import clear_capability_cache
+
 from tests.fake_server import FakeServer
 
 
@@ -47,9 +49,47 @@ class _FakeFeedback:
 class _StubIface:
     def __init__(self, canvas: Any) -> None:
         self._canvas = canvas
+        self.options_opened: list[str] = []
+        self.menu_actions: list[tuple[str, Any]] = []
+        self.docks: list[Any] = []
+        self.locator_filters: list[Any] = []
+        self.options_factories: list[Any] = []
 
     def mapCanvas(self) -> Any:
         return self._canvas
+
+    def mainWindow(self) -> Any:
+        return None
+
+    def showOptionsDialog(self, _parent: Any = None, currentPage: str = "") -> None:
+        self.options_opened.append(currentPage)
+
+    def addPluginToMenu(self, menu: str, action: Any) -> None:
+        self.menu_actions.append((menu, action))
+
+    def removePluginMenu(self, menu: str, action: Any) -> None:
+        self.menu_actions = [pair for pair in self.menu_actions if pair != (menu, action)]
+
+    def addDockWidget(self, _area: Any, dock: Any) -> None:
+        self.docks.append(dock)
+
+    def removeDockWidget(self, dock: Any) -> None:
+        if dock in self.docks:
+            self.docks.remove(dock)
+
+    def registerOptionsWidgetFactory(self, factory: Any) -> None:
+        self.options_factories.append(factory)
+
+    def unregisterOptionsWidgetFactory(self, factory: Any) -> None:
+        if factory in self.options_factories:
+            self.options_factories.remove(factory)
+
+    def registerLocatorFilter(self, filt: Any) -> None:
+        self.locator_filters.append(filt)
+
+    def deregisterLocatorFilter(self, filt: Any) -> None:
+        if filt in self.locator_filters:
+            self.locator_filters.remove(filt)
 
 
 @unittest.skipUnless(HAS_QGIS, "PyQGIS is not available in this Python environment")
@@ -74,6 +114,9 @@ class TestQgisHeadless(unittest.TestCase):
             if cls.provider is not None:
                 cls.qgs.processingRegistry().removeProvider(cls.provider)
             cls.qgs.exitQgis()
+
+    def tearDown(self) -> None:
+        clear_capability_cache()
 
     def _run_alg(self, alg_id: str, parameters: dict[str, Any], feedback: Any = None) -> Any:
         alg = self.qgs.processingRegistry().createAlgorithmById(alg_id)
@@ -114,10 +157,10 @@ class TestQgisHeadless(unittest.TestCase):
         prov = self.qgs.processingRegistry().providerById("mailwoman")
         self.assertIsNotNone(prov)
         ids = {alg.id() for alg in prov.algorithms()}
-        self.assertEqual(ids, {"mailwoman:geocode", "mailwoman:parse", "mailwoman:reverse"})
+        self.assertEqual(ids, {"mailwoman:geocode", "mailwoman:parse", "mailwoman:reverse", "mailwoman:format"})
         self.assertFalse(prov.icon().isNull())
 
-    def test_geocode_single_column_and_attributes(self) -> None:
+    def test_geocode_single_column_and_qa_attributes(self) -> None:
         from mailwoman.results import OPENSTREETMAP_CREDIT
 
         rows = [
@@ -136,6 +179,7 @@ class TestQgisHeadless(unittest.TestCase):
                     "ADDRESS_EXPRESSION": '"address"',
                     "ENDPOINT": server.url,
                     "KEEP_UNMATCHED": True,
+                    "INCLUDE_QA_FIELDS": True,
                     "BATCH_SIZE": 50,
                     "CONCURRENCY": 2,
                     "OUTPUT": "TEMPORARY_OUTPUT",
@@ -158,6 +202,14 @@ class TestQgisHeadless(unittest.TestCase):
         self.assertEqual(chicago["mw_country"], "US")
         self.assertEqual(chicago["mw_resolution_tier"], "address_point")
         self.assertEqual(chicago["mw_epistemic_status"], "designated")
+        self.assertEqual(chicago["mw_dependent_locality"], "Loop")
+        self.assertEqual(chicago["mw_placement"], "rooftop")
+        self.assertEqual(chicago["mw_kind"], "address")
+        self.assertAlmostEqual(chicago["mw_altitude_m"], 182.5, places=2)
+        self.assertEqual(chicago["mw_admin_coherence"], "region=confirmed, country=confirmed")
+        self.assertEqual(chicago["mw_corroboration_status"], "corroborated")
+        self.assertAlmostEqual(chicago["mw_corroboration_m"], 3.2, places=2)
+        self.assertEqual(chicago["mw_support_depth"], "address_point")
         pt = chicago.geometry().asPoint()
         self.assertAlmostEqual(pt.x(), -87.635915, places=5)
         self.assertAlmostEqual(pt.y(), 41.878876, places=5)
@@ -193,6 +245,7 @@ class TestQgisHeadless(unittest.TestCase):
     def test_parse_native_batch_and_fallback_preserve_geometry(self) -> None:
         rows = [(0, "1 madison ave madison wi 53703"), (1, "boom")]
         for enable_batch in (True, False):
+            clear_capability_cache()
             with FakeServer(enable_parse_batch=enable_batch) as server:
                 layer = self._run_alg(
                     "mailwoman:parse",
@@ -217,8 +270,34 @@ class TestQgisHeadless(unittest.TestCase):
             self.assertFalse(feats[0].geometry().isNull())
             self.assertTrue(bool(feats[1]["mw_error"]))
 
-    def test_reverse_geocode_transforms_epsg3857_to_wgs84(self) -> None:
-        # Build projected EPSG:3857 points from WGS 84 NYC, London, and Paris coordinates.
+    def test_format_algorithm_auto_detects_mw_columns(self) -> None:
+        uri = (
+            "NoGeometry?field=id:integer&field=mw_house_number:string&field=mw_street:string"
+            "&field=mw_locality:string&field=mw_region:string&field=mw_postcode:string&field=mw_country:string"
+        )
+        layer = QgsVectorLayer(uri, "parsed_rows", "memory")
+        self.assertTrue(layer.isValid())
+        f1 = QgsFeature(layer.fields())
+        f1.setAttributes([1, "233", "S Wacker Dr", "Chicago", "IL", "60606", "US"])
+        f2 = QgsFeature(layer.fields())
+        f2.setAttributes([2, None, None, None, None, None, None])
+        layer.dataProvider().addFeatures([f1, f2])
+
+        with FakeServer() as server:
+            out = self._run_alg(
+                "mailwoman:format",
+                {
+                    "INPUT": layer,
+                    "ENDPOINT": server.url,
+                    "OUTPUT": "TEMPORARY_OUTPUT",
+                },
+            )
+        by_id = {f["id"]: f for f in out.getFeatures()}
+        self.assertIn("233 S Wacker Dr", by_id[1]["mw_formatted"])
+        self.assertTrue(str(by_id[1]["mw_canonical_key"]).startswith("US|"))
+        self.assertEqual(by_id[2]["mw_error"], "No non-empty address components")
+
+    def test_reverse_geocode_transforms_epsg3857_and_respects_layers_limit(self) -> None:
         wgs84 = QgsCoordinateReferenceSystem("EPSG:4326")
         mercator = QgsCoordinateReferenceSystem("EPSG:3857")
         to_3857 = QgsCoordinateTransform(wgs84, mercator, QgsProject.instance())
@@ -237,7 +316,6 @@ class TestQgisHeadless(unittest.TestCase):
             feat.setAttributes([idx])
             feat.setGeometry(QgsGeometry.fromPointXY(to_3857.transform(pt4326)))
             feats.append(feat)
-        # Also add a null-geometry point to verify graceful row error isolation.
         empty_feat = QgsFeature(layer.fields())
         empty_feat.setAttributes([3])
         feats.append(empty_feat)
@@ -257,12 +335,16 @@ class TestQgisHeadless(unittest.TestCase):
 
         self.assertEqual(out.crs().authid(), "EPSG:3857")
         by_id = {f["id"]: f for f in out.getFeatures()}
-        self.assertEqual(by_id[0]["mw_place_name"], "New York")
-        self.assertEqual(by_id[0]["mw_placetype"], "locality")
+        self.assertEqual(by_id[0]["mw_wof_id"], "85865687")
+        self.assertEqual(by_id[0]["mw_place_name"], "Civic Center")
+        self.assertEqual(by_id[0]["mw_placetype"], "neighbourhood")
+        self.assertEqual(by_id[0]["mw_neighbourhood"], "Civic Center")
         self.assertEqual(by_id[0]["mw_locality"], "New York")
+        self.assertEqual(by_id[0]["mw_county"], "New York County")
         self.assertEqual(by_id[0]["mw_region"], "New York")
         self.assertEqual(by_id[0]["mw_country"], "United States")
         self.assertEqual(by_id[0]["mw_containment"], "polygon")
+        self.assertAlmostEqual(by_id[0]["mw_distance_km"], 0.12, places=2)
 
         self.assertEqual(by_id[1]["mw_place_name"], "London")
         self.assertEqual(by_id[1]["mw_country"], "United Kingdom")
@@ -272,7 +354,23 @@ class TestQgisHeadless(unittest.TestCase):
 
         self.assertEqual(by_id[3]["mw_error"], "Empty geometry")
 
-    def test_locator_filter_search_fallback_and_trigger_crs_transform(self) -> None:
+        # Verify LAYERS and LIMIT parameters pass through cleanly.
+        with FakeServer() as server:
+            filtered = self._run_alg(
+                "mailwoman:reverse",
+                {
+                    "INPUT": layer,
+                    "LAYERS": "locality,country",
+                    "LIMIT": 2,
+                    "ENDPOINT": server.url,
+                    "OUTPUT": "TEMPORARY_OUTPUT",
+                },
+            )
+        f_by_id = {f["id"]: f for f in filtered.getFeatures()}
+        self.assertEqual(f_by_id[0]["mw_place_name"], "New York")
+        self.assertEqual(f_by_id[0]["mw_placetype"], "locality")
+
+    def test_locator_filter_search_fallback_error_and_trigger(self) -> None:
         from mailwoman.compat import locator_result_user_data
         from mailwoman.locator import MailwomanLocatorFilter
         from qgis.gui import QgsMapCanvas
@@ -295,14 +393,12 @@ class TestQgisHeadless(unittest.TestCase):
             self.assertAlmostEqual(data["lat"], 40.7128, places=4)
             self.assertAlmostEqual(data["lon"], -74.0060, places=4)
 
-            # triggerResult must transform WGS 84 -> EPSG:3857, pan/zoom canvas, and drop QgsVertexMarker.
             cloned.triggerResult(fetched[0])
             center = canvas.center()
             self.assertAlmostEqual(center.x(), -8238310.24, delta=50.0)
             self.assertAlmostEqual(center.y(), 4970071.58, delta=50.0)
             self.assertIsNotNone(filt._marker_state.marker)
 
-            # Clean up marker cleanly.
             filt.clear_marker()
             self.assertIsNone(filt._marker_state.marker)
 
@@ -314,6 +410,91 @@ class TestQgisHeadless(unittest.TestCase):
             filt.fetchResults("233 S Wacker Dr, Chicago, IL 60606", QgsLocatorContext(), _FakeFeedback())
             self.assertEqual(len(fetched), 1)
             self.assertIn("233 S Wacker Dr", fetched[0].displayString)
+
+        # Actionable error result opens Settings when triggered.
+        err_filt = MailwomanLocatorFilter(iface, endpoint_override="http://127.0.0.1:9", debounce_ms=0)
+        err_fetched: list[Any] = []
+        err_filt.resultFetched.connect(err_fetched.append)
+        err_filt.fetchResults("Chicago", QgsLocatorContext(), _FakeFeedback())
+        self.assertEqual(len(err_fetched), 1)
+        self.assertEqual(locator_result_user_data(err_fetched[0]), {"action": "open_settings"})
+        err_filt.triggerResult(err_fetched[0])
+        self.assertEqual(iface.options_opened, ["Mailwoman"])
+
+    def test_dock_map_tool_welcome_and_plugin_lifecycle(self) -> None:
+        from mailwoman.dock import PINS_LAYER_NAME, MailwomanDockWidget
+        from mailwoman.map_tool import transform_point_to_wgs84
+        from mailwoman.plugin import MailwomanPlugin
+        from mailwoman.welcome import MailwomanWelcomeDialog
+        from qgis.gui import QgsMapCanvas
+
+        canvas = QgsMapCanvas()
+        canvas.setDestinationCrs(QgsCoordinateReferenceSystem("EPSG:3857"))
+        canvas.resize(400, 300)
+        iface = _StubIface(canvas)
+
+        # CRS transform helper for click-to-reverse tool.
+        mercator = QgsCoordinateReferenceSystem("EPSG:3857")
+        to_3857 = QgsCoordinateTransform(QgsCoordinateReferenceSystem("EPSG:4326"), mercator, QgsProject.instance())
+        nyc_3857 = to_3857.transform(QgsPointXY(-74.0060, 40.7128))
+        lat, lon = transform_point_to_wgs84(nyc_3857, mercator)
+        self.assertAlmostEqual(lat, 40.7128, places=4)
+        self.assertAlmostEqual(lon, -74.0060, places=4)
+
+        # Dock widget search + add to Mailwoman Pins layer + reverse display.
+        with FakeServer() as server:
+            dock = MailwomanDockWidget(iface, endpoint_override=server.url)
+            dock.address_edit.setText("233 S Wacker Dr, Chicago, IL 60606")
+            task = dock.run_geocode()
+            self.assertIsNotNone(task)
+            assert task is not None
+            ok = task.run()
+            self.assertTrue(ok)
+            task.finished(ok)
+            self.assertTrue(dock.zoom_btn.isEnabled())
+            self.assertTrue(dock.add_layer_btn.isEnabled())
+            self.assertTrue(dock.copy_formatted_btn.isEnabled())
+
+            pins_layer = dock.add_last_result_to_layer()
+            self.assertIsNotNone(pins_layer)
+            assert pins_layer is not None
+            self.assertEqual(pins_layer.name(), PINS_LAYER_NAME)
+            self.assertEqual(pins_layer.featureCount(), 1)
+
+            # Reverse tab display and add-to-pins.
+            dock.rev_coord_edit.setText("40.7128, -74.0060")
+            rev_task = dock.run_manual_reverse()
+            self.assertIsNotNone(rev_task)
+            assert rev_task is not None
+            rev_ok = rev_task.run()
+            self.assertTrue(rev_ok)
+            rev_task.finished(rev_ok)
+            self.assertGreaterEqual(dock.reverse_table.rowCount(), 3)
+            dock.add_last_reverse_to_layer()
+            self.assertEqual(pins_layer.featureCount(), 2)
+            dock.cleanup()
+            QgsProject.instance().removeMapLayer(pins_layer.id())
+
+        # Welcome dialog constructs cleanly.
+        welcome = MailwomanWelcomeDialog()
+        self.assertIn("npx mailwoman serve", welcome.commands_edit.toPlainText())
+
+        # Full plugin initGui() / unload() lifecycle leaves no leaked registrations.
+        # Temporarily remove class-level provider so initGui registers its own cleanly.
+        self.qgs.processingRegistry().removeProvider(self.provider)
+        try:
+            plugin = MailwomanPlugin(iface)
+            plugin.initGui()
+            self.assertGreaterEqual(len(iface.menu_actions), 8)
+            self.assertEqual(len(iface.docks), 1)
+            self.assertIsNotNone(plugin.reverse_tool)
+            plugin.unload()
+            self.assertEqual(len(iface.menu_actions), 0)
+            self.assertEqual(len(iface.docks), 0)
+            self.assertEqual(len(iface.locator_filters), 0)
+            self.assertEqual(len(iface.options_factories), 0)
+        finally:
+            self.qgs.processingRegistry().addProvider(self.provider)
 
     def test_unreachable_server_fails_geocode(self) -> None:
         alg = self.qgs.processingRegistry().createAlgorithmById("mailwoman:geocode")
@@ -332,22 +513,21 @@ class TestQgisHeadless(unittest.TestCase):
 
     def test_options_page_and_async_health_check_task(self) -> None:
         from mailwoman import settings
-        from mailwoman.client import HOSTED_DEMO_ENDPOINT
+        from mailwoman.client import DEFAULT_ENDPOINT
         from mailwoman.options import HealthCheckTask, MailwomanOptionsFactory
 
         factory = MailwomanOptionsFactory()
         self.assertFalse(factory.icon().isNull())
         page = factory.createWidget(None)
-        page._apply_hosted_demo()
-        self.assertEqual(page.endpoint_edit.text(), HOSTED_DEMO_ENDPOINT)
+        page._apply_local_default()
+        self.assertEqual(page.endpoint_edit.text(), DEFAULT_ENDPOINT)
         page.batch_size_spin.setValue(200)
         page.concurrency_spin.setValue(3)
         page.apply()
-        self.assertEqual(settings.endpoint(), HOSTED_DEMO_ENDPOINT)
+        self.assertEqual(settings.endpoint(), DEFAULT_ENDPOINT)
         self.assertEqual(settings.batch_size(), 200)
         self.assertEqual(settings.concurrency(), 3)
 
-        # Verify HealthCheckTask executes cleanly against mock server without UI blocking.
         with FakeServer() as server:
             done_payload: list[tuple[bool, Any, Any]] = []
             task = HealthCheckTask(
@@ -410,9 +590,7 @@ class TestQgisHeadless(unittest.TestCase):
         )
         self.assertEqual(out_count, row_count)
         self.assertEqual(batch_reqs, 40)
-        # Keep-alive pooling keeps TCP connections bounded to concurrency (<= 5 including /health).
         self.assertLessEqual(conns, 6)
-        # Progress throttling prevents flooding QGIS with 10,000 signals.
         self.assertLessEqual(len(progress_updates), 200)
 
 

@@ -27,6 +27,7 @@ from .compat import (
     set_locator_result_user_data,
     vertex_marker_icon_cross,
 )
+from .errors import format_user_error
 
 WGS84 = "EPSG:4326"
 DEFAULT_DEBOUNCE_MS = 150
@@ -163,7 +164,8 @@ class MailwomanLocatorFilter(QgsLocatorFilter):
             lat, lon = float(center.y()), float(center.x())
             if -90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0:
                 return (lat, lon)
-        except Exception:
+        except Exception as exc:
+            _LOG.debug("Ignoring locator viewport CRS transform error: %s", exc)
             return None
         return None
 
@@ -187,6 +189,7 @@ class MailwomanLocatorFilter(QgsLocatorFilter):
 
         near = self._viewport_center_wgs84(context)
         timeout = min(10.0, settings.timeout_s())
+        endpoint = self._endpoint_override or settings.endpoint()
 
         try:
             with settings.client(self._endpoint_override, timeout_override=timeout) as client:
@@ -249,7 +252,15 @@ class MailwomanLocatorFilter(QgsLocatorFilter):
                         )
                         self.resultFetched.emit(result)
         except MailwomanError as error:
-            QgsMessageLog.logMessage(f"Mailwoman locator error: {error}", "Mailwoman", MESSAGE_LEVEL_WARNING)
+            friendly = format_user_error(error, endpoint)
+            QgsMessageLog.logMessage(f"Mailwoman locator error: {friendly}", "Mailwoman", MESSAGE_LEVEL_WARNING)
+            if not feedback.isCanceled():
+                err_result = QgsLocatorResult()
+                err_result.filter = self
+                err_result.displayString = "Mailwoman: open Settings to configure server"
+                err_result.description = friendly
+                set_locator_result_user_data(err_result, {"action": "open_settings"})
+                self.resultFetched.emit(err_result)
 
     def triggerResult(self, result: QgsLocatorResult) -> None:
         if self.iface is None:
@@ -257,6 +268,12 @@ class MailwomanLocatorFilter(QgsLocatorFilter):
         data = locator_result_user_data(result)
         if not isinstance(data, dict):
             return
+        if data.get("action") == "open_settings":
+            show_options = getattr(self.iface, "showOptionsDialog", None)
+            if callable(show_options):
+                show_options(self.iface.mainWindow(), currentPage="Mailwoman")
+            return
+
         lat = data.get("lat")
         lon = data.get("lon")
         if lat is None or lon is None:

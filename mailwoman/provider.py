@@ -8,6 +8,7 @@ import os
 from qgis.core import QgsProcessingProvider
 from qgis.PyQt.QtGui import QIcon
 
+from .algorithms.format import FormatAlgorithm
 from .algorithms.geocode import GeocodeAlgorithm
 from .algorithms.parse import ParseAlgorithm
 from .algorithms.reverse import ReverseGeocodeAlgorithm
@@ -32,3 +33,4 @@ class MailwomanProvider(QgsProcessingProvider):
         self.addAlgorithm(GeocodeAlgorithm())
         self.addAlgorithm(ParseAlgorithm())
         self.addAlgorithm(ReverseGeocodeAlgorithm())
+        self.addAlgorithm(FormatAlgorithm())

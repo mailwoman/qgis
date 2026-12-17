@@ -9,6 +9,7 @@ from qgis.core import (
     QgsExpression,
     QgsProcessingAlgorithm,
     QgsProcessingException,
+    QgsProcessingParameterEnum,
     QgsProcessingParameterExpression,
     QgsProcessingParameterFeatureSource,
     QgsProcessingParameterNumber,
@@ -16,7 +17,7 @@ from qgis.core import (
 )
 
 from .. import settings
-from ..client import MAX_BATCH_SIZE, MailwomanClient
+from ..client import INPUT_MODES, MAX_BATCH_SIZE, MailwomanClient
 from ..compat import PARAM_FLAG_ADVANCED, PARAM_NUMBER_INTEGER
 
 
@@ -30,7 +31,7 @@ class MailwomanAlgorithm(QgsProcessingAlgorithm):
 
     INPUT = "INPUT"
     ADDRESS_EXPRESSION = "ADDRESS_EXPRESSION"
-    COUNTRY = "COUNTRY"
+    INPUT_MODE = "INPUT_MODE"
     ENDPOINT = "ENDPOINT"
     BATCH_SIZE = "BATCH_SIZE"
     CONCURRENCY = "CONCURRENCY"
@@ -53,11 +54,14 @@ class MailwomanAlgorithm(QgsProcessingAlgorithm):
             )
         )
         self.addParameter(
-            QgsProcessingParameterString(
-                self.COUNTRY,
-                "Optional ISO 3166-1 alpha-2 country hint (e.g. US, GB, DE)",
-                defaultValue="",
-                optional=True,
+            _mark_advanced(
+                QgsProcessingParameterEnum(
+                    self.INPUT_MODE,
+                    "Input mode",
+                    options=list(INPUT_MODES),
+                    defaultValue=0,
+                    optional=True,
+                )
             )
         )
         self.add_connection_parameters()
@@ -116,9 +120,17 @@ class MailwomanAlgorithm(QgsProcessingAlgorithm):
             return max(1, min(settings.MAX_CONCURRENCY, raw))
         return settings.concurrency()
 
-    def resolve_country(self, parameters: dict[str, Any], context: Any) -> str | None:
-        raw = self.parameterAsString(parameters, self.COUNTRY, context).strip().upper()
-        return raw or None
+    def resolve_input_mode(self, parameters: dict[str, Any], context: Any) -> str | None:
+        raw = parameters.get(self.INPUT_MODE)
+        if isinstance(raw, str):
+            mode = raw.strip().lower()
+            if mode in INPUT_MODES:
+                return None if mode == "auto" else mode
+        idx = self.parameterAsEnum(parameters, self.INPUT_MODE, context)
+        if 0 <= idx < len(INPUT_MODES):
+            mode = INPUT_MODES[idx]
+            return None if mode == "auto" else mode
+        return None
 
     def prepare_expression(self, parameters: dict[str, Any], context: Any, source: Any) -> tuple[QgsExpression, Any]:
         expr_text = self.parameterAsExpression(parameters, self.ADDRESS_EXPRESSION, context).strip()

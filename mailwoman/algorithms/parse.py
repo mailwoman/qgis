@@ -11,6 +11,7 @@ from qgis.core import QgsFeature, QgsGeometry, QgsProcessingException, QgsProces
 
 from ..client import MailwomanError
 from ..compat import SINK_FLAG_FAST_INSERT, SOURCE_TYPE_VECTOR
+from ..errors import format_user_error
 from ..fields import build_field_index_map, extend_fields
 from ..results import PARSE_FIELDS, parse_attributes
 from ..streaming import BoundedLRUCache, ProgressThrottler, iter_chunks, stream_batches
@@ -37,7 +38,7 @@ class ParseAlgorithm(MailwomanAlgorithm):
             "columns (mw_house_number, mw_street, mw_unit, mw_locality, mw_region, mw_postcode, "
             "mw_country, and more) while preserving each input feature's geometry and CRS.\n\n"
             "Uses POST /v1/parse/batch in bounded concurrent streaming windows, automatically "
-            "falling back to POST /v1/parse on older servers."
+            "falling back to POST /v1/parse on older servers. Works without geocoding data packs."
         )
 
     def createInstance(self) -> ParseAlgorithm:
@@ -53,7 +54,7 @@ class ParseAlgorithm(MailwomanAlgorithm):
             raise QgsProcessingException(self.invalidSourceError(parameters, self.INPUT))
 
         expression, expr_context = self.prepare_expression(parameters, context, source)
-        country = self.resolve_country(parameters, context)
+        input_mode = self.resolve_input_mode(parameters, context)
         batch_size = self.resolve_batch_size(parameters, context)
         concurrency = self.resolve_concurrency(parameters, context)
 
@@ -109,7 +110,11 @@ class ParseAlgorithm(MailwomanAlgorithm):
                         unique_queries.append(addr)
 
                 if unique_queries:
-                    rows = client.parse_batch(unique_queries, country=country, is_canceled=feedback.isCanceled)
+                    rows = client.parse_batch(
+                        unique_queries,
+                        input_mode=input_mode,
+                        is_canceled=feedback.isCanceled,
+                    )
                     for row in rows:
                         chunk_answers[row.input] = (row.result, row.error)
                 return chunk_answers
@@ -161,7 +166,7 @@ class ParseAlgorithm(MailwomanAlgorithm):
                     is_canceled=feedback.isCanceled,
                 )
             except MailwomanError as error:
-                raise QgsProcessingException(str(error)) from error
+                raise QgsProcessingException(format_user_error(error, client.endpoint)) from error
 
         if not feedback.isCanceled():
             throttler.update(100.0, force=True)

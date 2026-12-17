@@ -15,14 +15,17 @@ from qgis.core import (
     QgsProcessingException,
     QgsProcessingParameterFeatureSink,
     QgsProcessingParameterFeatureSource,
+    QgsProcessingParameterNumber,
+    QgsProcessingParameterString,
 )
 
 from ..client import MailwomanError
-from ..compat import SINK_FLAG_FAST_INSERT, SOURCE_TYPE_VECTOR_POINT
+from ..compat import PARAM_NUMBER_INTEGER, SINK_FLAG_FAST_INSERT, SOURCE_TYPE_VECTOR_POINT
+from ..errors import format_user_error
 from ..fields import build_field_index_map, extend_fields
 from ..results import REVERSE_FIELDS, reverse_attributes
 from ..streaming import BoundedLRUCache, ProgressThrottler, iter_chunks, stream_batches
-from .base import MailwomanAlgorithm
+from .base import MailwomanAlgorithm, _mark_advanced
 
 WGS84 = "EPSG:4326"
 
@@ -36,6 +39,9 @@ class _ReverseInputRow:
 
 
 class ReverseGeocodeAlgorithm(MailwomanAlgorithm):
+    LAYERS = "LAYERS"
+    LIMIT = "LIMIT"
+
     def name(self) -> str:
         return "reverse"
 
@@ -45,7 +51,8 @@ class ReverseGeocodeAlgorithm(MailwomanAlgorithm):
     def shortHelpString(self) -> str:
         return (
             "Resolves each point feature to its containing Mailwoman administrative hierarchy "
-            "(mw_place_name, mw_placetype, mw_locality, mw_region, mw_country, mw_containment, mw_error).\n\n"
+            "(mw_wof_id, mw_place_name, mw_placetype, mw_neighbourhood, mw_locality, mw_county, "
+            "mw_region, mw_country, mw_containment, mw_distance_km, mw_error).\n\n"
             "Automatically transforms points from any projected or geographic CRS into WGS 84 "
             "(EPSG:4326) before querying GET /v1/reverse, while preserving the output layer's "
             "original geometry and CRS."
@@ -58,6 +65,29 @@ class ReverseGeocodeAlgorithm(MailwomanAlgorithm):
         self.addParameter(
             QgsProcessingParameterFeatureSource(self.INPUT, "Input point layer", [SOURCE_TYPE_VECTOR_POINT])
         )
+        self.addParameter(
+            _mark_advanced(
+                QgsProcessingParameterString(
+                    self.LAYERS,
+                    "Optional comma-separated WOF placetypes to keep (e.g. locality,region,country)",
+                    defaultValue="",
+                    optional=True,
+                )
+            )
+        )
+        self.addParameter(
+            _mark_advanced(
+                QgsProcessingParameterNumber(
+                    self.LIMIT,
+                    "Maximum hierarchy levels to return (0 uses server default)",
+                    type=PARAM_NUMBER_INTEGER,
+                    defaultValue=0,
+                    optional=True,
+                    minValue=0,
+                    maxValue=64,
+                )
+            )
+        )
         self.add_connection_parameters()
         self.addParameter(QgsProcessingParameterFeatureSink(self.OUTPUT, "Reverse geocoded", SOURCE_TYPE_VECTOR_POINT))
 
@@ -68,6 +98,10 @@ class ReverseGeocodeAlgorithm(MailwomanAlgorithm):
 
         batch_size = self.resolve_batch_size(parameters, context)
         concurrency = self.resolve_concurrency(parameters, context)
+        raw_layers = self.parameterAsString(parameters, self.LAYERS, context).strip()
+        layers = [part.strip() for part in raw_layers.split(",") if part.strip()] if raw_layers else None
+        raw_limit = self.parameterAsInt(parameters, self.LIMIT, context)
+        limit = raw_limit if raw_limit and raw_limit > 0 else None
 
         source_crs = source.sourceCrs()
         wgs84_crs = QgsCoordinateReferenceSystem(WGS84)
@@ -152,12 +186,12 @@ class ReverseGeocodeAlgorithm(MailwomanAlgorithm):
                         chunk_answers[key] = cached
                         continue
                     try:
-                        payload = client.reverse(key[0], key[1])
+                        payload = client.reverse(key[0], key[1], layers=layers, limit=limit)
                         chunk_answers[key] = (payload, None)
                     except MailwomanError as error:
                         if error.status is None or error.status in (401, 403):
                             raise
-                        chunk_answers[key] = (None, str(error))
+                        chunk_answers[key] = (None, format_user_error(error, client.endpoint))
                 return chunk_answers
 
             def _write_chunk(
@@ -209,7 +243,7 @@ class ReverseGeocodeAlgorithm(MailwomanAlgorithm):
                     is_canceled=feedback.isCanceled,
                 )
             except MailwomanError as error:
-                raise QgsProcessingException(str(error)) from error
+                raise QgsProcessingException(format_user_error(error, client.endpoint)) from error
 
         if not feedback.isCanceled():
             throttler.update(100.0, force=True)

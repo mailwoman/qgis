@@ -1,15 +1,18 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Pure-Python unit tests for attribute mapping across Geocode, Parse, and Reverse."""
+"""Pure-Python unit tests for attribute mapping across Geocode, Parse, Reverse, and Format."""
 
 from __future__ import annotations
 
 import unittest
 
 from mailwoman.results import (
+    FORMAT_FIELDS,
     GEOCODE_FIELDS,
+    GEOCODE_QA_FIELDS,
     OPENSTREETMAP_CREDIT,
     PARSE_FIELDS,
     REVERSE_FIELDS,
+    format_attributes,
     geocode_attributes,
     parse_attributes,
     reverse_attributes,
@@ -47,6 +50,33 @@ class TestResultMapping(unittest.TestCase):
         self.assertEqual(row["mw_credit"], OPENSTREETMAP_CREDIT)
         self.assertIsNone(row["mw_error"])
 
+    def test_geocode_attributes_with_qa_fields(self) -> None:
+        row = geocode_attributes(
+            {
+                "lat": 41.878876,
+                "lon": -87.635915,
+                "resolution_tier": "address_point",
+                "kind": "address",
+                "epistemic_status": "designated",
+                "placement": "rooftop",
+                "altitude_m": 182.5,
+                "dependent_locality": "Loop",
+                "admin_coherence": {"region": "confirmed", "country": "confirmed"},
+                "corroboration": {"status": "corroborated", "distance_m": 3.2},
+                "support": {"country": "US", "input": "en-Latn", "embeddedNameScripts": [], "depth": "address_point"},
+            },
+            include_qa=True,
+        )
+        self.assertEqual(set(row.keys()), {f.name for f in (GEOCODE_FIELDS + GEOCODE_QA_FIELDS)})
+        self.assertEqual(row["mw_dependent_locality"], "Loop")
+        self.assertEqual(row["mw_placement"], "rooftop")
+        self.assertEqual(row["mw_kind"], "address")
+        self.assertEqual(row["mw_altitude_m"], 182.5)
+        self.assertEqual(row["mw_admin_coherence"], "region=confirmed, country=confirmed")
+        self.assertEqual(row["mw_corroboration_status"], "corroborated")
+        self.assertEqual(row["mw_corroboration_m"], 3.2)
+        self.assertEqual(row["mw_support_depth"], "address_point")
+
     def test_geocode_attributes_no_match_and_error(self) -> None:
         no_match = geocode_attributes({"lat": None, "lon": None, "resolution_tier": "admin"})
         self.assertEqual(no_match["mw_status"], "no_match")
@@ -81,29 +111,54 @@ class TestResultMapping(unittest.TestCase):
         self.assertEqual(row["mw_error"], "HTTP 500")
         self.assertIsNone(row["mw_other"])
 
-    def test_reverse_attributes_hierarchy_and_error(self) -> None:
+    def test_reverse_attributes_enriched_hierarchy_and_error(self) -> None:
         row = reverse_attributes(
             {
                 "containment": "polygon",
                 "hierarchy": [
-                    {"id": 1, "name": "New York", "placetype": "locality", "country": "US"},
-                    {"id": 2, "name": "New York", "placetype": "region", "country": "US"},
-                    {"id": 3, "name": "United States", "placetype": "country", "country": "US"},
+                    {
+                        "id": 85865687,
+                        "name": "Civic Center",
+                        "placetype": "neighbourhood",
+                        "country": "US",
+                        "distanceKm": 0.12,
+                    },
+                    {"id": 85977539, "name": "New York", "placetype": "locality", "country": "US"},
+                    {"id": 102081863, "name": "New York County", "placetype": "county", "country": "US"},
+                    {"id": 85688543, "name": "New York", "placetype": "region", "country": "US"},
+                    {"id": 85633793, "name": "United States", "placetype": "country", "country": "US"},
                 ],
             }
         )
         self.assertEqual(set(row.keys()), {f.name for f in REVERSE_FIELDS})
-        self.assertEqual(row["mw_place_name"], "New York")
-        self.assertEqual(row["mw_placetype"], "locality")
+        self.assertEqual(row["mw_wof_id"], "85865687")
+        self.assertEqual(row["mw_place_name"], "Civic Center")
+        self.assertEqual(row["mw_placetype"], "neighbourhood")
+        self.assertEqual(row["mw_neighbourhood"], "Civic Center")
         self.assertEqual(row["mw_locality"], "New York")
+        self.assertEqual(row["mw_county"], "New York County")
         self.assertEqual(row["mw_region"], "New York")
         self.assertEqual(row["mw_country"], "United States")
         self.assertEqual(row["mw_containment"], "polygon")
+        self.assertEqual(row["mw_distance_km"], 0.12)
         self.assertIsNone(row["mw_error"])
 
         errored = reverse_attributes(None, "Empty geometry")
         self.assertEqual(errored["mw_error"], "Empty geometry")
         self.assertIsNone(errored["mw_place_name"])
+
+    def test_format_attributes_ok_and_error(self) -> None:
+        row = format_attributes(
+            {"formatted": "233 S Wacker Dr\nChicago IL 60606", "canonicalKey": "US|233|s wacker dr"}
+        )
+        self.assertEqual(set(row.keys()), {f.name for f in FORMAT_FIELDS})
+        self.assertEqual(row["mw_formatted"], "233 S Wacker Dr\nChicago IL 60606")
+        self.assertEqual(row["mw_canonical_key"], "US|233|s wacker dr")
+        self.assertIsNone(row["mw_error"])
+
+        errored = format_attributes(None, "Country code is required")
+        self.assertEqual(errored["mw_error"], "Country code is required")
+        self.assertIsNone(errored["mw_formatted"])
 
 
 if __name__ == "__main__":

@@ -28,7 +28,7 @@ class TestLocatorAndOptionsMetadata(unittest.TestCase):
         parser.read(meta_path, encoding="utf-8")
         general = parser["general"]
         self.assertEqual(general["name"], "Mailwoman Address Geocoder")
-        self.assertEqual(general["version"], "1.0.4")
+        self.assertEqual(general["version"], "1.1.0")
         self.assertEqual(general["qgisMinimumVersion"], "3.34")
         self.assertEqual(general["qgisMaximumVersion"], "4.99")
         self.assertNotIn("supportsQt6", general)
@@ -37,6 +37,8 @@ class TestLocatorAndOptionsMetadata(unittest.TestCase):
         self.assertEqual(general["tracker"], "https://github.com/mailwoman/qgis/issues")
         self.assertEqual(general["homepage"], "https://mailwoman.post")
         self.assertEqual(general["icon"], "icon.svg")
+        self.assertIn("•", general["about"])
+        self.assertNotIn("###", general["about"])
 
     def test_icon_svg_exists_and_is_valid_svg(self) -> None:
         import pathlib
@@ -52,11 +54,11 @@ class TestLocatorAndOptionsMetadata(unittest.TestCase):
         options = importlib.import_module("mailwoman.options")
 
         summary = options.format_health_summary(
-            "https://api.mailwoman.post",
-            {"status": "ok", "model": {"name": "mw-v12", "version": "12.5.0"}},
+            "http://127.0.0.1:3000",
+            {"status": "ok", "model": {"name": "mw-v12", "version": "12.7.0"}},
         )
-        self.assertIn("https://api.mailwoman.post", summary)
-        self.assertIn("mw-v12 12.5.0", summary)
+        self.assertIn("http://127.0.0.1:3000", summary)
+        self.assertIn("mw-v12 12.7.0", summary)
 
         label = locator._format_geocode_label(
             {

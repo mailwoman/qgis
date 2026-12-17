@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import http.client
 import json
+import logging
+import pathlib
 import ssl
 import threading
 import time
@@ -22,11 +24,24 @@ try:
 except ImportError:  # pragma: no cover - stdlib fallback handles environments without urllib3
     urllib3 = None
 
-#: Default server endpoint for local Mailwoman instances.
-DEFAULT_ENDPOINT = "http://127.0.0.1:7788"
+_LOG = logging.getLogger(__name__)
 
-#: Hosted Mailwoman demo API endpoint.
-HOSTED_DEMO_ENDPOINT = "https://api.mailwoman.post"
+
+def _read_plugin_version() -> str:
+    meta = pathlib.Path(__file__).resolve().parent / "metadata.txt"
+    try:
+        for line in meta.read_text(encoding="utf-8").splitlines():
+            if line.startswith("version="):
+                version = line.split("=", 1)[1].strip()
+                if version:
+                    return version
+    except OSError as exc:
+        _LOG.debug("Could not read version from metadata.txt: %s", exc)
+    return "1.1.0"
+
+
+#: Default server endpoint for local ``mailwoman serve`` instances.
+DEFAULT_ENDPOINT = "http://127.0.0.1:3000"
 
 #: Server default per-request row cap for ``POST /v1/batch``.
 MAX_BATCH_SIZE = 500
@@ -39,8 +54,41 @@ DEFAULT_RETRY_BACKOFF_S = 0.25
 #: Transient HTTP statuses retried automatically with exponential backoff.
 RETRYABLE_STATUSES: frozenset[int] = frozenset({502, 503, 504})
 
+#: Maximum Retry-After delay (seconds) honoured automatically on HTTP 429 rate limits.
+MAX_429_RETRY_AFTER_S = 10.0
+
+#: Valid values for the ``input_mode`` wire field.
+INPUT_MODES: tuple[str, ...] = ("auto", "formatted", "typed")
+
+#: Valid values for ``POST /v1/geocode`` ``profile``.
+GEOCODE_PROFILES: tuple[str, ...] = ("functional", "legal")
+
+#: Valid values for ``POST /v1/geocode`` ``position_preference``.
+POSITION_PREFERENCES: tuple[str, ...] = ("auto", "rooftop", "entrance", "parcel", "access")
+
+#: Plugin version read from ``metadata.txt``.
+PLUGIN_VERSION = _read_plugin_version()
+
 #: Default User-Agent sent on all requests.
-USER_AGENT = "mailwoman-qgis/1.0.0"
+USER_AGENT = f"mailwoman-qgis/{PLUGIN_VERSION}"
+
+# Process-wide capability cache keyed by normalized endpoint URL so short-lived
+# clients (such as QGIS Locator keystrokes) do not repeat 404 probes.
+_CAP_LOCK = threading.Lock()
+_PARSE_BATCH_CAP: dict[str, bool] = {}
+_AUTOCOMPLETE_CAP: dict[str, bool] = {}
+
+
+def clear_capability_cache(endpoint: str | None = None) -> None:
+    """Clear cached endpoint capability probes (all endpoints, or one normalized URL)."""
+    with _CAP_LOCK:
+        if endpoint is None:
+            _PARSE_BATCH_CAP.clear()
+            _AUTOCOMPLETE_CAP.clear()
+        else:
+            key = endpoint.strip().rstrip("/")
+            _PARSE_BATCH_CAP.pop(key, None)
+            _AUTOCOMPLETE_CAP.pop(key, None)
 
 
 class MailwomanError(Exception):
@@ -115,13 +163,13 @@ class StdlibKeepAliveTransport:
         if conn is not None:
             try:
                 conn.close()
-            except OSError:
-                pass
+            except OSError as exc:
+                _LOG.debug("Ignoring connection close error: %s", exc)
             with self._lock:
                 try:
                     self._all_connections.remove(conn)
-                except ValueError:
-                    pass
+                except ValueError as exc:
+                    _LOG.debug("Connection already removed from pool: %s", exc)
 
     def _get(self, scheme: str, host: str, port: int, timeout: float) -> http.client.HTTPConnection:
         key = (scheme, host, port)
@@ -207,8 +255,8 @@ class StdlibKeepAliveTransport:
         for conn in conns:
             try:
                 conn.close()
-            except OSError:
-                pass
+            except OSError as exc:
+                _LOG.debug("Ignoring connection close error during transport teardown: %s", exc)
         pool = getattr(self._local, "pool", None)
         if pool is not None:
             pool.clear()
@@ -279,6 +327,21 @@ def _parse_retry_after(value: str | None) -> float | None:
     return max(0.0, min(seconds, 30.0))
 
 
+def _is_retryable_429(raw: bytes, retry_after: float | None) -> bool:
+    if retry_after is not None and retry_after > MAX_429_RETRY_AFTER_S:
+        return False
+    if raw:
+        try:
+            parsed = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            parsed = None
+        if isinstance(parsed, dict):
+            err_code = str(parsed.get("error") or "").lower()
+            if "daily quota" in err_code:
+                return False
+    return True
+
+
 class MailwomanClient:
     """Thread-safe persistent keep-alive client for the Mailwoman HTTP API."""
 
@@ -312,11 +375,6 @@ class MailwomanClient:
         self.retry_statuses = frozenset(retry_statuses)
         self._owns_transport = transport is None
         self._transport: Transport = transport if transport is not None else create_default_transport(pool_maxsize)
-
-        # Capability flags discovered lazily (thread-safe via lock).
-        self._cap_lock = threading.Lock()
-        self._parse_batch_supported: bool | None = None
-        self._autocomplete_supported: bool | None = None
 
     def __enter__(self) -> MailwomanClient:
         return self
@@ -353,8 +411,11 @@ class MailwomanClient:
         attempt = 0
         while True:
             status, raw, resp_headers = self._transport(method, url, body, headers, self.timeout)
-            if status in self.retry_statuses and attempt < self.max_retries:
-                retry_after = _parse_retry_after(resp_headers.get("retry-after"))
+            retry_after = _parse_retry_after(resp_headers.get("retry-after"))
+            should_retry = attempt < self.max_retries and (
+                status in self.retry_statuses or (status == 429 and _is_retryable_429(raw, retry_after))
+            )
+            if should_retry:
                 delay = retry_after if retry_after is not None else self.retry_backoff_s * (2**attempt)
                 attempt += 1
                 if delay > 0:
@@ -385,16 +446,16 @@ class MailwomanClient:
     def parse(
         self,
         q: str,
-        country: str | None = None,
         *,
         input_mode: str | None = None,
+        debug: bool = False,
     ) -> dict[str, Any]:
         """``POST /v1/parse``: split one address into labelled components."""
         payload: dict[str, Any] = {"address": q}
-        if country:
-            payload["country"] = country.strip().upper()
-        if input_mode:
+        if input_mode and input_mode != "auto":
             payload["input_mode"] = input_mode
+        if debug:
+            payload["debug"] = True
         data = self._request("POST", "/v1/parse", payload)
         if not isinstance(data, dict):
             raise MailwomanError("POST /v1/parse returned a non-object JSON payload")
@@ -403,7 +464,6 @@ class MailwomanClient:
     def parse_batch(
         self,
         queries: Sequence[str],
-        country: str | None = None,
         *,
         input_mode: str | None = None,
         is_canceled: Callable[[], bool] | None = None,
@@ -411,38 +471,36 @@ class MailwomanClient:
         """``POST /v1/parse/batch`` with automatic fallback to ``POST /v1/parse``.
 
         If the server does not implement ``/v1/parse/batch`` (HTTP 404, 405, or 501),
-        the client remembers that capability and transparently falls back to
-        sequential ``POST /v1/parse`` calls over the same keep-alive socket.
+        the client caches that capability per endpoint and falls back to sequential
+        ``POST /v1/parse`` calls over the same keep-alive socket.
         """
         if not queries:
             return []
 
-        with self._cap_lock:
-            use_batch = self._parse_batch_supported is not False
+        with _CAP_LOCK:
+            use_batch = _PARSE_BATCH_CAP.get(self.endpoint) is not False
 
         if use_batch:
             payload: dict[str, Any] = {"addresses": list(queries)}
-            if country:
-                payload["country"] = country.strip().upper()
-            if input_mode:
+            if input_mode and input_mode != "auto":
                 payload["input_mode"] = input_mode
             try:
                 data = self._request("POST", "/v1/parse/batch", payload)
-                with self._cap_lock:
-                    self._parse_batch_supported = True
+                with _CAP_LOCK:
+                    _PARSE_BATCH_CAP[self.endpoint] = True
                 return self._unpack_batch_rows(queries, data, endpoint="/v1/parse/batch")
             except MailwomanError as error:
                 if error.status not in (404, 405, 501):
                     raise
-                with self._cap_lock:
-                    self._parse_batch_supported = False
+                with _CAP_LOCK:
+                    _PARSE_BATCH_CAP[self.endpoint] = False
 
         rows: list[BatchRow] = []
         for query in queries:
             if is_canceled is not None and is_canceled():
                 break
             try:
-                parsed = self.parse(query, country=country, input_mode=input_mode)
+                parsed = self.parse(query, input_mode=input_mode)
                 rows.append(BatchRow(input=query, result=parsed, error=None))
             except MailwomanError as error:
                 if error.status is None or error.status in (401, 403):
@@ -455,19 +513,37 @@ class MailwomanClient:
     def geocode(
         self,
         q: str,
-        country: str | None = None,
         *,
         input_mode: str | None = None,
         bias: Sequence[Mapping[str, Any]] | None = None,
+        parent: Mapping[str, Any] | None = None,
+        include_tree: bool = False,
+        outcome_hint: str | None = None,
+        outcome_filter: Sequence[str] | None = None,
+        include_positions: bool = False,
+        position_preference: str | None = None,
+        profile: str | None = None,
     ) -> dict[str, Any]:
         """``POST /v1/geocode``: geocode one address to coordinates and components."""
         payload: dict[str, Any] = {"address": q}
-        if country:
-            payload["country"] = country.strip().upper()
-        if input_mode:
+        if input_mode and input_mode != "auto":
             payload["input_mode"] = input_mode
         if bias:
             payload["bias"] = [dict(point) for point in bias]
+        if parent is not None:
+            payload["parent"] = dict(parent)
+        if include_tree:
+            payload["include_tree"] = True
+        if outcome_hint:
+            payload["outcome_hint"] = outcome_hint
+        if outcome_filter:
+            payload["outcome_filter"] = list(outcome_filter)
+        if include_positions:
+            payload["include_positions"] = True
+        if position_preference and position_preference != "auto":
+            payload["position_preference"] = position_preference
+        if profile and profile != "functional":
+            payload["profile"] = profile
         data = self._request("POST", "/v1/geocode", payload)
         if not isinstance(data, dict):
             raise MailwomanError("POST /v1/geocode returned a non-object JSON payload")
@@ -476,7 +552,6 @@ class MailwomanClient:
     def geocode_batch(
         self,
         queries: Sequence[str],
-        country: str | None = None,
         *,
         input_mode: str | None = None,
     ) -> list[BatchRow]:
@@ -487,9 +562,7 @@ class MailwomanClient:
         if not queries:
             return []
         payload: dict[str, Any] = {"addresses": list(queries)}
-        if country:
-            payload["country"] = country.strip().upper()
-        if input_mode:
+        if input_mode and input_mode != "auto":
             payload["input_mode"] = input_mode
         data = self._request("POST", "/v1/batch", payload)
         return self._unpack_batch_rows(queries, data, endpoint="/v1/batch")
@@ -498,7 +571,6 @@ class MailwomanClient:
         self,
         queries: Sequence[str],
         batch_size: int = DEFAULT_BATCH_SIZE,
-        country: str | None = None,
         input_mode: str | None = None,
         is_canceled: Callable[[], bool] = lambda: False,
     ) -> Iterable[BatchRow]:
@@ -506,13 +578,58 @@ class MailwomanClient:
         for chunk in chunked(queries, batch_size):
             if is_canceled():
                 return
-            yield from self.geocode_batch(chunk, country=country, input_mode=input_mode)
+            yield from self.geocode_batch(chunk, input_mode=input_mode)
+
+    # --- Formatting & canonicalization ---
+
+    def format_address(
+        self,
+        components: Mapping[str, str | Sequence[str]],
+        country: str,
+        *,
+        options: Mapping[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """``POST /v1/format``: render parsed components into a postal address and canonical key."""
+        clean: dict[str, str | list[str]] = {}
+        for key, value in components.items():
+            if isinstance(value, str):
+                text = value.strip()
+                if text:
+                    clean[key] = text
+            elif isinstance(value, Sequence):
+                items = [str(v).strip() for v in value if str(v).strip()]
+                if items:
+                    clean[key] = items
+        payload: dict[str, Any] = {
+            "components": clean,
+            "country": country.strip().upper(),
+        }
+        if options:
+            payload["options"] = dict(options)
+        data = self._request("POST", "/v1/format", payload)
+        if not isinstance(data, dict):
+            raise MailwomanError("POST /v1/format returned a non-object JSON payload")
+        return data
 
     # --- Reverse geocoding ---
 
-    def reverse(self, lat: float, lon: float) -> dict[str, Any]:
+    def reverse(
+        self,
+        lat: float,
+        lon: float,
+        *,
+        layers: Sequence[str] | None = None,
+        limit: int | None = None,
+    ) -> dict[str, Any]:
         """``GET /v1/reverse``: resolve a WGS 84 ``(lat, lon)`` coordinate to place hierarchy."""
-        query = urllib.parse.urlencode({"lat": f"{float(lat):.7f}", "lon": f"{float(lon):.7f}"})
+        params: dict[str, str] = {"lat": f"{float(lat):.7f}", "lon": f"{float(lon):.7f}"}
+        if layers:
+            clean_layers = [layer.strip() for layer in layers if layer.strip()]
+            if clean_layers:
+                params["layers"] = ",".join(clean_layers)
+        if limit is not None and int(limit) > 0:
+            params["limit"] = str(int(limit))
+        query = urllib.parse.urlencode(params)
         data = self._request("GET", f"/v1/reverse?{query}")
         if not isinstance(data, dict):
             raise MailwomanError("GET /v1/reverse returned a non-object JSON payload")
@@ -533,8 +650,8 @@ class MailwomanClient:
         trimmed = q.strip()
         if not trimmed:
             return []
-        with self._cap_lock:
-            if self._autocomplete_supported is False:
+        with _CAP_LOCK:
+            if _AUTOCOMPLETE_CAP.get(self.endpoint) is False:
                 return []
 
         params: dict[str, str] = {"q": trimmed, "limit": str(max(1, min(10, int(limit))))}
@@ -550,13 +667,13 @@ class MailwomanClient:
             data = self._request("GET", f"/v1/autocomplete?{query}")
         except MailwomanError as error:
             if error.status in (404, 405, 501):
-                with self._cap_lock:
-                    self._autocomplete_supported = False
+                with _CAP_LOCK:
+                    _AUTOCOMPLETE_CAP[self.endpoint] = False
                 return []
             raise
 
-        with self._cap_lock:
-            self._autocomplete_supported = True
+        with _CAP_LOCK:
+            _AUTOCOMPLETE_CAP[self.endpoint] = True
         suggestions = data.get("suggestions") if isinstance(data, dict) else None
         return [item for item in suggestions if isinstance(item, dict)] if isinstance(suggestions, list) else []
 

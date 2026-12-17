@@ -17,12 +17,13 @@ from qgis.core import (
     QgsLocatorFilter,
     QgsProcessing,
     QgsProcessingParameterDefinition,
+    QgsProcessingParameterField,
     QgsProcessingParameterNumber,
     QgsTask,
     QgsWkbTypes,
 )
-from qgis.PyQt.QtCore import QMetaType, QVariant
-from qgis.PyQt.QtWidgets import QLineEdit
+from qgis.PyQt.QtCore import QMetaType, Qt, QVariant
+from qgis.PyQt.QtWidgets import QAbstractItemView, QHeaderView, QLineEdit
 
 try:
     from qgis.PyQt.QtGui import QAction  # Qt6 / PyQt6
@@ -60,12 +61,23 @@ PARAM_FLAG_ADVANCED = _enum_member(
     getattr(QgsProcessingParameterDefinition, "FlagAdvanced", 0x2),
 )
 
-# Number parameter types.
+# Number & field parameter types.
 PARAM_NUMBER_INTEGER = _enum_member(
     Qgis,
     "ProcessingNumberParameterType",
     "Integer",
     getattr(QgsProcessingParameterNumber, "Integer", 0),
+)
+PARAM_FIELD_STRING = _enum_member(
+    Qgis,
+    "ProcessingFieldParameterDataType",
+    "String",
+    _enum_member(
+        QgsProcessingParameterField,
+        "DataType",
+        "String",
+        getattr(QgsProcessingParameterField, "String", 1),
+    ),
 )
 
 # FeatureSink FastInsert flag.
@@ -76,11 +88,33 @@ LOCATOR_FLAG_FAST = _enum_member(QgsLocatorFilter, "Flag", "FlagFast", getattr(Q
 
 # QgsTask flags & Qgis message levels.
 TASK_FLAG_CAN_CANCEL = _enum_member(QgsTask, "Flag", "CanCancel", getattr(QgsTask, "CanCancel", 1))
+MESSAGE_LEVEL_INFO = _enum_member(Qgis, "MessageLevel", "Info", getattr(Qgis, "Info", 0))
 MESSAGE_LEVEL_WARNING = _enum_member(Qgis, "MessageLevel", "Warning", getattr(Qgis, "Warning", 1))
+MESSAGE_LEVEL_SUCCESS = _enum_member(Qgis, "MessageLevel", "Success", getattr(Qgis, "Success", 3))
 
 # QLineEdit echo modes (Qt5 uses QLineEdit.Normal; Qt6 uses QLineEdit.EchoMode.Normal).
 ECHO_MODE_NORMAL = _enum_member(QLineEdit, "EchoMode", "Normal", getattr(QLineEdit, "Normal", 0))
 ECHO_MODE_PASSWORD = _enum_member(QLineEdit, "EchoMode", "Password", getattr(QLineEdit, "Password", 2))
+
+# Dock, table, text, and cursor enums across Qt5/Qt6.
+DOCK_WIDGET_AREA_RIGHT = _enum_member(
+    Qt, "DockWidgetArea", "RightDockWidgetArea", getattr(Qt, "RightDockWidgetArea", 0x2)
+)
+DOCK_WIDGET_AREA_LEFT = _enum_member(Qt, "DockWidgetArea", "LeftDockWidgetArea", getattr(Qt, "LeftDockWidgetArea", 0x1))
+EDIT_TRIGGERS_NONE = _enum_member(
+    QAbstractItemView, "EditTrigger", "NoEditTriggers", getattr(QAbstractItemView, "NoEditTriggers", 0)
+)
+SELECTION_BEHAVIOR_ROWS = _enum_member(
+    QAbstractItemView, "SelectionBehavior", "SelectRows", getattr(QAbstractItemView, "SelectRows", 1)
+)
+HEADER_RESIZE_STRETCH = _enum_member(QHeaderView, "ResizeMode", "Stretch", getattr(QHeaderView, "Stretch", 1))
+HEADER_RESIZE_TO_CONTENTS = _enum_member(
+    QHeaderView, "ResizeMode", "ResizeToContents", getattr(QHeaderView, "ResizeToContents", 3)
+)
+TEXT_INTERACTION_LINKS = _enum_member(
+    Qt, "TextInteractionFlag", "TextBrowserInteraction", getattr(Qt, "TextBrowserInteraction", 13)
+)
+CURSOR_CROSS = _enum_member(Qt, "CursorShape", "CrossCursor", getattr(Qt, "CrossCursor", 2))
 
 
 def make_qgs_field(name: str, kind: str, comment: str = "") -> QgsField:
@@ -141,18 +175,29 @@ def set_locator_result_user_data(result: Any, data: Any) -> None:
 
 
 __all__ = [
+    "CURSOR_CROSS",
+    "DOCK_WIDGET_AREA_LEFT",
+    "DOCK_WIDGET_AREA_RIGHT",
     "ECHO_MODE_NORMAL",
     "ECHO_MODE_PASSWORD",
+    "EDIT_TRIGGERS_NONE",
+    "HEADER_RESIZE_STRETCH",
+    "HEADER_RESIZE_TO_CONTENTS",
     "LOCATOR_FLAG_FAST",
+    "MESSAGE_LEVEL_INFO",
+    "MESSAGE_LEVEL_SUCCESS",
     "MESSAGE_LEVEL_WARNING",
+    "PARAM_FIELD_STRING",
     "PARAM_FLAG_ADVANCED",
     "PARAM_NUMBER_INTEGER",
     "QAction",
+    "SELECTION_BEHAVIOR_ROWS",
     "SINK_FLAG_FAST_INSERT",
     "SOURCE_TYPE_VECTOR",
     "SOURCE_TYPE_VECTOR_ANY",
     "SOURCE_TYPE_VECTOR_POINT",
     "TASK_FLAG_CAN_CANCEL",
+    "TEXT_INTERACTION_LINKS",
     "WKB_TYPE_POINT",
     "locator_result_user_data",
     "make_qgs_field",

@@ -14,21 +14,29 @@ KNOWN_GEOCODES: dict[str, dict[str, Any]] = {
         "lat": 41.878876,
         "lon": -87.635915,
         "resolution_tier": "address_point",
+        "kind": "address",
         "epistemic_status": "designated",
         "uncertainty_m": 4.0,
+        "placement": "rooftop",
+        "altitude_m": 182.5,
         "house_number": "233",
         "street": "S Wacker Dr",
         "unit": None,
+        "dependent_locality": "Loop",
         "locality": "Chicago",
         "region": "IL",
         "postcode": "60606",
         "countryCode": "US",
         "coordinate_source": {"source": "cook_county:us-il", "release": "2026-09-01"},
+        "admin_coherence": {"region": "confirmed", "country": "confirmed"},
+        "corroboration": {"status": "corroborated", "distance_m": 3.2},
+        "support": {"country": "US", "input": "en-Latn", "embeddedNameScripts": [], "depth": "address_point"},
     },
     "12 Queen Street, Auckland": {
         "lat": -36.8446,
         "lon": 174.7669,
         "resolution_tier": "address_point",
+        "kind": "address",
         "epistemic_status": "observed",
         "uncertainty_m": 5.0,
         "house_number": "12",
@@ -44,6 +52,7 @@ KNOWN_GEOCODES: dict[str, dict[str, Any]] = {
         "lat": 38.897676,
         "lon": -77.03653,
         "resolution_tier": "address_point",
+        "kind": "address",
         "epistemic_status": "designated",
         "uncertainty_m": 2.0,
         "house_number": "1600",
@@ -83,12 +92,29 @@ KNOWN_REVERSE: list[tuple[float, float, dict[str, Any]]] = [
             "containment": "polygon",
             "hierarchy": [
                 {
+                    "id": 85865687,
+                    "name": "Civic Center",
+                    "placetype": "neighbourhood",
+                    "country": "US",
+                    "lat": 40.7128,
+                    "lon": -74.0060,
+                    "distanceKm": 0.12,
+                },
+                {
                     "id": 85977539,
                     "name": "New York",
                     "placetype": "locality",
                     "country": "US",
                     "lat": 40.7128,
                     "lon": -74.0060,
+                },
+                {
+                    "id": 102081863,
+                    "name": "New York County",
+                    "placetype": "county",
+                    "country": "US",
+                    "lat": 40.77,
+                    "lon": -73.97,
                 },
                 {"id": 85688543, "name": "New York", "placetype": "region", "country": "US", "lat": 42.9, "lon": -75.5},
                 {
@@ -141,6 +167,7 @@ KNOWN_REVERSE: list[tuple[float, float, dict[str, Any]]] = [
                     "country": "FR",
                     "lat": 48.8566,
                     "lon": 2.3522,
+                    "distanceKm": 0.45,
                 },
                 {
                     "id": 85683497,
@@ -182,7 +209,6 @@ AUTOCOMPLETE_INDEX: list[dict[str, Any]] = [
 
 def geocode_result(address: str) -> dict[str, Any]:
     if address.startswith("Bench "):
-        # Deterministic fast benchmark address: "Bench <n>, Testville, US"
         try:
             idx = int(address.split()[1].rstrip(","))
         except (IndexError, ValueError):
@@ -228,11 +254,39 @@ def geocode_result(address: str) -> dict[str, Any]:
     return base
 
 
-def reverse_result(lat: float, lon: float) -> dict[str, Any]:
+def reverse_result(
+    lat: float,
+    lon: float,
+    *,
+    layers: list[str] | None = None,
+    limit: int | None = None,
+) -> dict[str, Any]:
     for ref_lat, ref_lon, payload in KNOWN_REVERSE:
         if abs(lat - ref_lat) < 0.05 and abs(lon - ref_lon) < 0.05:
-            return {"lat": lat, "lon": lon, **payload}
+            entries = list(payload["hierarchy"])
+            if layers:
+                allowed = {layer.lower() for layer in layers}
+                entries = [entry for entry in entries if str(entry.get("placetype", "")).lower() in allowed]
+            if limit is not None and limit > 0:
+                entries = entries[:limit]
+            return {"lat": lat, "lon": lon, "containment": payload["containment"], "hierarchy": entries}
     return {"lat": lat, "lon": lon, "containment": "approximate", "hierarchy": []}
+
+
+def format_result(components: dict[str, Any], country: str) -> dict[str, Any]:
+    line1 = " ".join(str(components[k]) for k in ("house_number", "street") if components.get(k)).strip()
+    if components.get("unit"):
+        line1 = f"{line1} {components['unit']}".strip()
+    city_parts = [str(components[k]) for k in ("locality", "region", "postcode") if components.get(k)]
+    line2 = " ".join(city_parts).strip()
+    lines = [line for line in (line1, line2, country.upper()) if line]
+    key_parts = [
+        f"{k}={str(v).strip().lower()}" for k, v in sorted(components.items()) if isinstance(v, str) and v.strip()
+    ]
+    return {
+        "formatted": "\n".join(lines),
+        "canonicalKey": f"{country.upper()}|" + "|".join(key_parts),
+    }
 
 
 class _FakeHTTPServer(ThreadingHTTPServer):
@@ -257,7 +311,7 @@ class _ServerState:
         enable_parse_batch: bool = True,
         enable_autocomplete: bool = True,
         required_token: str | None = None,
-        transient_failures: dict[str, list[int]] | None = None,
+        transient_failures: dict[str, list[int | tuple[int, dict[str, Any], dict[str, str]]]] | None = None,
     ) -> None:
         self.lock = threading.Lock()
         self.requests: list[tuple[str, str, Any, dict[str, str]]] = []
@@ -266,7 +320,9 @@ class _ServerState:
         self.enable_parse_batch = enable_parse_batch
         self.enable_autocomplete = enable_autocomplete
         self.required_token = required_token
-        self.transient_failures: dict[str, list[int]] = {k: list(v) for k, v in (transient_failures or {}).items()}
+        self.transient_failures: dict[str, list[int | tuple[int, dict[str, Any], dict[str, str]]]] = {
+            k: list(v) for k, v in (transient_failures or {}).items()
+        }
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -306,8 +362,12 @@ class _Handler(BaseHTTPRequestHandler):
         with state.lock:
             queue = state.transient_failures.get(path)
             if queue:
-                fail_status = queue.pop(0)
-                self._send(fail_status, {"error": f"injected {fail_status}"}, {"Retry-After": "0"})
+                entry = queue.pop(0)
+                if isinstance(entry, tuple):
+                    fail_status, payload, hdrs = entry
+                    self._send(fail_status, payload, hdrs)
+                else:
+                    self._send(entry, {"error": f"injected {entry}"}, {"Retry-After": "0"})
                 return False
         return True
 
@@ -323,7 +383,19 @@ class _Handler(BaseHTTPRequestHandler):
             return
 
         if url.path == "/health":
-            self._send(200, {"status": "ok", "uptime_s": 1, "model": {"name": "mailwoman-test", "version": "1.0.0"}})
+            self._send(
+                200,
+                {
+                    "status": "ok",
+                    "uptime_s": 1,
+                    "model": {"name": "mailwoman-test", "version": "1.1.0"},
+                    "data": {
+                        "wof_dbs": ["admin-global-priority.db"],
+                        "situs_states": ["IL", "NY"],
+                        "interpolation_states": ["IL"],
+                    },
+                },
+            )
         elif url.path == "/v1/parse":
             address = parse_qs(url.query).get("address", [""])[0]
             if address == "boom":
@@ -344,7 +416,11 @@ class _Handler(BaseHTTPRequestHandler):
             if lat == 0.0 and lon == 0.0:
                 self._send(500, {"error": "reverse failed", "detail": "null island test"})
                 return
-            self._send(200, reverse_result(lat, lon))
+            layers_raw = qs.get("layers", [""])[0]
+            layers = [p.strip() for p in layers_raw.split(",") if p.strip()] if layers_raw else None
+            limit_raw = qs.get("limit", [""])[0]
+            limit = int(limit_raw) if limit_raw.isdigit() else None
+            self._send(200, reverse_result(lat, lon, layers=layers, limit=limit))
         elif url.path == "/v1/autocomplete":
             if not self._state.enable_autocomplete:
                 self._send(404, {"error": "not found"})
@@ -398,6 +474,13 @@ class _Handler(BaseHTTPRequestHandler):
                 for a in addresses
             ]
             self._send(200, {"results": results})
+        elif url.path == "/v1/format":
+            components = body.get("components")
+            country = str(body.get("country") or "").strip()
+            if not isinstance(components, dict) or not country:
+                self._send(400, {"error": "components and country are required"})
+                return
+            self._send(200, format_result(components, country))
         else:
             self._send(404, {"error": "not found"})
 
@@ -412,7 +495,7 @@ class FakeServer:
         enable_parse_batch: bool = True,
         enable_autocomplete: bool = True,
         required_token: str | None = None,
-        transient_failures: dict[str, list[int]] | None = None,
+        transient_failures: dict[str, list[int | tuple[int, dict[str, Any], dict[str, str]]]] | None = None,
     ) -> None:
         self.state = _ServerState(
             batch_max=batch_max,

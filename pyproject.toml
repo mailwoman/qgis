@@ -1,7 +1,7 @@
 [project]
 name = "mailwoman-qgis"
-version = "1.0.4"
-description = "QGIS plugin for geocoding, parsing, and reverse-geocoding address layers with a Mailwoman API server."
+version = "1.1.0"
+description = "QGIS plugin for geocoding, parsing, formatting, and reverse-geocoding addresses with a Mailwoman API server."
 readme = "README.md"
 license = { text = "GPL-2.0-or-later" }
 requires-python = ">=3.10"
@@ -40,7 +40,7 @@ pretty = true
 warn_unused_configs = true
 
 [[tool.mypy.overrides]]
-module = ["qgis.*", "urllib3"]
+module = ["qgis.*", "processing", "urllib3"]
 ignore_missing_imports = true
 
 [tool.bandit]

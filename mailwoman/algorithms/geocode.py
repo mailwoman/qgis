@@ -19,10 +19,11 @@ from qgis.core import (
 
 from ..client import MailwomanError
 from ..compat import SINK_FLAG_FAST_INSERT, SOURCE_TYPE_VECTOR, SOURCE_TYPE_VECTOR_POINT, WKB_TYPE_POINT
+from ..errors import format_health_summary, format_user_error
 from ..fields import build_field_index_map, extend_fields
-from ..results import GEOCODE_FIELDS, geocode_attributes
+from ..results import GEOCODE_FIELDS, GEOCODE_QA_FIELDS, geocode_attributes
 from ..streaming import BoundedLRUCache, ProgressThrottler, iter_chunks, stream_batches
-from .base import MailwomanAlgorithm, address_text
+from .base import MailwomanAlgorithm, _mark_advanced, address_text
 
 WGS84 = "EPSG:4326"
 
@@ -35,6 +36,7 @@ class _GeocodeInputRow:
 
 class GeocodeAlgorithm(MailwomanAlgorithm):
     KEEP_UNMATCHED = "KEEP_UNMATCHED"
+    INCLUDE_QA_FIELDS = "INCLUDE_QA_FIELDS"
 
     def name(self) -> str:
         return "geocode"
@@ -50,7 +52,9 @@ class GeocodeAlgorithm(MailwomanAlgorithm):
             "Features are streamed in bounded chunks with concurrent batch HTTP requests so large "
             "layers run with constant memory. Each output feature preserves input attributes and "
             "appends Mailwoman columns (mw_house_number, mw_street, mw_unit, mw_locality, "
-            "mw_region, mw_postcode, mw_country, mw_resolution_tier, mw_epistemic_status, mw_error)."
+            "mw_region, mw_postcode, mw_country, mw_resolution_tier, mw_epistemic_status, mw_error). "
+            "Enable 'Include provenance & QA columns' for placement, altitude, admin coherence, "
+            "corroboration, and locale support depth."
         )
 
     def createInstance(self) -> GeocodeAlgorithm:
@@ -61,6 +65,15 @@ class GeocodeAlgorithm(MailwomanAlgorithm):
         self.addParameter(
             QgsProcessingParameterBoolean(self.KEEP_UNMATCHED, "Keep rows without a match", defaultValue=True)
         )
+        self.addParameter(
+            _mark_advanced(
+                QgsProcessingParameterBoolean(
+                    self.INCLUDE_QA_FIELDS,
+                    "Include provenance & QA columns (placement, coherence, corroboration, support depth)",
+                    defaultValue=False,
+                )
+            )
+        )
         self.addParameter(QgsProcessingParameterFeatureSink(self.OUTPUT, "Geocoded", SOURCE_TYPE_VECTOR_POINT))
 
     def processAlgorithm(self, parameters: dict[str, Any], context: Any, feedback: Any) -> dict[str, Any]:
@@ -70,12 +83,14 @@ class GeocodeAlgorithm(MailwomanAlgorithm):
 
         expression, expr_context = self.prepare_expression(parameters, context, source)
         keep_unmatched = self.parameterAsBoolean(parameters, self.KEEP_UNMATCHED, context)
-        country = self.resolve_country(parameters, context)
+        include_qa = self.parameterAsBoolean(parameters, self.INCLUDE_QA_FIELDS, context)
+        input_mode = self.resolve_input_mode(parameters, context)
         batch_size = self.resolve_batch_size(parameters, context)
         concurrency = self.resolve_concurrency(parameters, context)
 
-        fields = extend_fields(source.fields(), GEOCODE_FIELDS)
-        out_field_index = build_field_index_map(fields, GEOCODE_FIELDS)
+        out_specs = GEOCODE_FIELDS + GEOCODE_QA_FIELDS if include_qa else GEOCODE_FIELDS
+        fields = extend_fields(source.fields(), out_specs)
+        out_field_index = build_field_index_map(fields, out_specs)
         sink, dest_id = self.parameterAsSink(
             parameters,
             self.OUTPUT,
@@ -109,14 +124,8 @@ class GeocodeAlgorithm(MailwomanAlgorithm):
             try:
                 health = client.health()
             except MailwomanError as error:
-                raise QgsProcessingException(str(error)) from error
-            model = health.get("model") if isinstance(health.get("model"), dict) else {}
-            if model:
-                feedback.pushInfo(
-                    f"Mailwoman server {client.endpoint}: model {model.get('name')} {model.get('version')}"
-                )
-            else:
-                feedback.pushInfo(f"Mailwoman server {client.endpoint}: ready")
+                raise QgsProcessingException(format_user_error(error, client.endpoint)) from error
+            feedback.pushInfo(format_health_summary(client.endpoint, health))
 
             def _process_chunk(chunk: list[_GeocodeInputRow]) -> dict[str, tuple[dict[str, Any] | None, str | None]]:
                 unique_queries: list[str] = []
@@ -134,7 +143,7 @@ class GeocodeAlgorithm(MailwomanAlgorithm):
                         unique_queries.append(addr)
 
                 if unique_queries:
-                    rows = client.geocode_batch(unique_queries, country=country)
+                    rows = client.geocode_batch(unique_queries, input_mode=input_mode)
                     for row in rows:
                         chunk_answers[row.input] = (row.result, row.error)
                 return chunk_answers
@@ -158,7 +167,7 @@ class GeocodeAlgorithm(MailwomanAlgorithm):
                     else:
                         result, error = None, "Empty address"
 
-                    values = geocode_attributes(result, error)
+                    values = geocode_attributes(result, error, include_qa=include_qa)
                     counts[values["mw_status"]] += 1
                     processed += 1
 
@@ -190,7 +199,7 @@ class GeocodeAlgorithm(MailwomanAlgorithm):
                     is_canceled=feedback.isCanceled,
                 )
             except MailwomanError as error:
-                raise QgsProcessingException(str(error)) from error
+                raise QgsProcessingException(format_user_error(error, client.endpoint)) from error
 
         if not feedback.isCanceled():
             throttler.update(100.0, force=True)

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 from collections.abc import Callable
 from typing import Any
@@ -28,10 +29,12 @@ except ImportError:  # pragma: no cover - optional when built without auth GUI w
     QgsAuthConfigSelect = None
 
 from . import settings
-from .client import DEFAULT_ENDPOINT, HOSTED_DEMO_ENDPOINT, MAX_BATCH_SIZE, MailwomanError
-from .compat import ECHO_MODE_NORMAL, ECHO_MODE_PASSWORD, TASK_FLAG_CAN_CANCEL
+from .client import DEFAULT_ENDPOINT, MAX_BATCH_SIZE, MailwomanError, clear_capability_cache
+from .compat import ECHO_MODE_NORMAL, ECHO_MODE_PASSWORD, TASK_FLAG_CAN_CANCEL, TEXT_INTERACTION_LINKS
+from .errors import DOCS_QGIS_URL, format_health_summary, format_user_error
 
 _ICON_PATH = os.path.join(os.path.dirname(__file__), "icon.svg")
+_LOG = logging.getLogger(__name__)
 
 
 class HealthCheckTask(QgsTask):
@@ -69,32 +72,15 @@ class HealthCheckTask(QgsTask):
                 self.health_data = client.health()
                 return True
         except (ValueError, MailwomanError) as error:
-            self.error_message = str(error)
+            self.error_message = format_user_error(error, self.endpoint)
             return False
         except Exception as error:  # pragma: no cover - defensive guard for worker thread
-            self.error_message = str(error)
+            self.error_message = format_user_error(error, self.endpoint)
             return False
 
     def finished(self, result: bool) -> None:
         if self._on_done is not None:
             self._on_done(bool(result), self.health_data, self.error_message)
-
-
-def format_health_summary(endpoint: str, health: dict[str, Any] | None) -> str:
-    """Format a concise human-readable connection status message from ``/health``."""
-    data = health or {}
-    model_raw = data.get("model")
-    model: dict[str, Any] = model_raw if isinstance(model_raw, dict) else {}
-    parts = [f"Connected to {endpoint}"]
-    if model.get("name") or model.get("version"):
-        parts.append(f"model: {model.get('name', '')} {model.get('version', '')}".strip())
-    elif data.get("modelVersion"):
-        parts.append(f"model: {data['modelVersion']}")
-    elif data.get("status"):
-        parts.append(f"status: {data['status']}")
-    elif data.get("backend"):
-        parts.append(f"backend: {data['backend']}")
-    return " — ".join(parts)
 
 
 class MailwomanOptionsPage(QgsOptionsPageWidget):
@@ -116,15 +102,21 @@ class MailwomanOptionsPage(QgsOptionsPageWidget):
         server_layout.addRow("Base URL:", self.endpoint_edit)
 
         preset_row = QHBoxLayout()
-        self.hosted_demo_btn = QPushButton("Use Hosted Demo (api.mailwoman.post)", server_group)
-        self.hosted_demo_btn.clicked.connect(self._apply_hosted_demo)
-        preset_row.addWidget(self.hosted_demo_btn)
-
-        self.local_btn = QPushButton("Use Local (127.0.0.1:7788)", server_group)
+        self.local_btn = QPushButton("Use Local (127.0.0.1:3000)", server_group)
         self.local_btn.clicked.connect(self._apply_local_default)
         preset_row.addWidget(self.local_btn)
         preset_row.addStretch(1)
-        server_layout.addRow("Presets:", preset_row)
+        server_layout.addRow("Preset:", preset_row)
+
+        hint_label = QLabel(
+            "Run <code>npx mailwoman serve</code> locally (default port 3000) or enter your team's "
+            f'Mailwoman server URL. <a href="{DOCS_QGIS_URL}">Setup guide</a>',
+            server_group,
+        )
+        hint_label.setWordWrap(True)
+        hint_label.setOpenExternalLinks(True)
+        hint_label.setTextInteractionFlags(TEXT_INTERACTION_LINKS)
+        server_layout.addRow("", hint_label)
 
         # QgsAuthConfigSelect when available, plus Bearer token fallback.
         self.auth_select: Any = None
@@ -135,7 +127,8 @@ class MailwomanOptionsPage(QgsOptionsPageWidget):
                 if saved_cfg:
                     self.auth_select.setConfigId(saved_cfg)
                 server_layout.addRow("QGIS Authentication:", self.auth_select)
-            except Exception:
+            except Exception as exc:
+                _LOG.debug("Skipping QgsAuthConfigSelect initialization: %s", exc)
                 self.auth_select = None
 
         self.token_edit = QLineEdit(settings.bearer_token(), server_group)
@@ -179,9 +172,6 @@ class MailwomanOptionsPage(QgsOptionsPageWidget):
         root.addWidget(perf_group)
         root.addStretch(1)
 
-    def _apply_hosted_demo(self) -> None:
-        self.endpoint_edit.setText(HOSTED_DEMO_ENDPOINT)
-
     def _apply_local_default(self) -> None:
         self.endpoint_edit.setText(DEFAULT_ENDPOINT)
 
@@ -189,7 +179,8 @@ class MailwomanOptionsPage(QgsOptionsPageWidget):
         if self.auth_select is not None:
             try:
                 return str(self.auth_select.configId() or "").strip()
-            except Exception:
+            except Exception as exc:
+                _LOG.debug("Could not read QgsAuthConfigSelect configId: %s", exc)
                 return ""
         return ""
 
@@ -198,8 +189,7 @@ class MailwomanOptionsPage(QgsOptionsPageWidget):
         endpoint = self.endpoint_edit.text().strip()
         if not endpoint:
             self.status_label.setText("Enter a Mailwoman server URL first.")
-            task = HealthCheckTask(DEFAULT_ENDPOINT)
-            return task
+            return HealthCheckTask(DEFAULT_ENDPOINT)
 
         self.test_btn.setEnabled(False)
         self.status_label.setText(f"Testing connection to {endpoint}…")
@@ -210,7 +200,7 @@ class MailwomanOptionsPage(QgsOptionsPageWidget):
             if ok:
                 self.status_label.setText(format_health_summary(endpoint, health))
             else:
-                self.status_label.setText(f"Connection failed: {error or 'Unknown error'}")
+                self.status_label.setText(error or "Connection failed.")
 
         task = HealthCheckTask(
             endpoint,
@@ -228,6 +218,7 @@ class MailwomanOptionsPage(QgsOptionsPageWidget):
         url = self.endpoint_edit.text().strip()
         if url:
             settings.set_endpoint(url)
+            clear_capability_cache(url)
         settings.set_auth_config_id(self.current_auth_config_id())
         settings.set_bearer_token(self.token_edit.text().strip())
         settings.set_batch_size(self.batch_size_spin.value())
@@ -246,3 +237,11 @@ class MailwomanOptionsFactory(QgsOptionsWidgetFactory):
 
     def createWidget(self, parent: Any) -> MailwomanOptionsPage:
         return MailwomanOptionsPage(parent)
+
+
+__all__ = [
+    "HealthCheckTask",
+    "MailwomanOptionsFactory",
+    "MailwomanOptionsPage",
+    "format_health_summary",
+]
