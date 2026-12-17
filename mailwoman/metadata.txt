@@ -3,32 +3,34 @@ name=Mailwoman Address Geocoder
 qgisMinimumVersion=3.34
 qgisMaximumVersion=4.99
 description=Geocode, parse, format, and reverse-geocode addresses with a Mailwoman API server.
-version=1.1.0
+version=2.0.0
 author=Teffen Ellis, Sister Software
 email=hello@sister.software
-about=Pure HTTP client plugin connecting QGIS to any Mailwoman API server (local mailwoman serve or your team's server). Licensed under GPL-2.0-or-later; contains zero Mailwoman engine code.
+about=Pure HTTP client plugin connecting QGIS to a local QGIS-managed Mailwoman server (default port 9895) or your team's Mailwoman API server. Licensed under GPL-2.0-or-later; contains zero Mailwoman engine code.
+    Managed Local Server & Unified Settings (Settings > Options > Mailwoman):
+    • Automatic local server lifecycle — detects your installed mailwoman CLI (or npx), starts localhost:9895 cleanly in the background, adopts any externally running server, and shuts down cleanly when QGIS exits
+    • One-click candidate data download and toggleable server log right inside Settings and the dock panel
+    • Remote server mode with QgsAuthManager / Bearer token auth and async connection testing
     Interactive Tools (Toolbar & Plugins > Mailwoman):
     • Search & Inspect Panel — geocode, parse, and format single addresses, bias to map center, zoom/pin, or save results to a temporary Mailwoman Pins layer
-    • Reverse Geocode on Map Click — click any point on the map canvas to inspect its containing administrative hierarchy
+    • Reverse Geocode on Map Click — distinct crosshair-pin tool that transforms clicked coordinates to WGS 84 and inspects the containing administrative hierarchy
     • Ctrl+K Locator filter ("mw" prefix) — pan, zoom, and pin results from the QGIS Locator bar
-    • Getting Started & Server Setup — local setup commands, documentation links, and live connection check
     Processing Toolbox (Mailwoman > Addresses):
     • Geocode addresses — streaming concurrent batch geocoding with optional provenance & QA columns
     • Parse addresses into components — split addresses into labelled component columns
     • Reverse geocode points — automatic CRS transform to WGS 84 with optional layer/limit filters
     • Format and canonicalize addresses — render country-formatted postal addresses and canonical deduplication keys
-    Settings > Options > Mailwoman:
-    • Server URL, QgsAuthManager / Bearer token auth, batching & concurrency controls, and asynchronous connection testing
 tracker=https://github.com/mailwoman/qgis/issues
 repository=https://github.com/mailwoman/qgis
-homepage=https://mailwoman.post
+homepage=https://mailwoman.post/guides/use-qgis-plugin
 icon=icon.svg
 tags=geocoding,geocoder,reverse geocoding,address,parsing,formatting,locator,processing
 category=Vector
 experimental=False
 deprecated=False
 hasProcessingProvider=yes
-changelog=1.1.0 Add Search & Inspect dockable panel, click-to-reverse-geocode map tool, Getting Started & Server Setup dialog, Mailwoman toolbar and Plugins menu shortcuts, Format and canonicalize addresses algorithm (POST /v1/format), optional Geocode provenance & QA columns, Reverse Geocode layers/limit filters and enriched hierarchy columns, actionable error messages, HTTP 429 rate-limit retry, shared endpoint capability cache, and updated default local endpoint to http://127.0.0.1:3000.
+changelog=2.0.0 Major release: switch default local port to 9895, add QGIS-managed local Mailwoman server lifecycle (auto-detecting mailwoman/npx, starting localhost:9895 with --cpus 1, adopting external servers, clean exit teardown, and one-click candidate data download), redesign Settings > Options > Mailwoman into a unified Local vs Remote mode panel with collapsible advanced performance controls and inline Dock server banner, and add a distinct crosshair-pin icon for the Reverse Geocode on Map Click toolbar tool.
+    1.1.0 Add Search & Inspect dockable panel, click-to-reverse-geocode map tool, Getting Started & Server Setup dialog, Mailwoman toolbar and Plugins menu shortcuts, Format and canonicalize addresses algorithm (POST /v1/format), optional Geocode provenance & QA columns, Reverse Geocode layers/limit filters and enriched hierarchy columns, actionable error messages, HTTP 429 rate-limit retry, shared endpoint capability cache, and updated default local endpoint to http://127.0.0.1:3000.
     1.0.4 Update plugin display name to Mailwoman Address Geocoder for plugins.qgis.org/plugins/mailwoman/.
     1.0.3 Rename plugin package directory from mailwoman_qgis to mailwoman for plugins.qgis.org/plugins/mailwoman/.
     1.0.2 Log caught cleanup and QgsAuthManager exceptions at debug level instead of silent pass (clears Bandit B110).

@@ -24,6 +24,7 @@ from qgis.PyQt.QtGui import QColor
 from qgis.PyQt.QtWidgets import (
     QCheckBox,
     QComboBox,
+    QFrame,
     QGroupBox,
     QHBoxLayout,
     QLabel,
@@ -50,10 +51,33 @@ from .errors import format_health_summary, format_user_error
 from .fields import to_qgs_field
 from .options import HealthCheckTask
 from .results import GEOCODE_FIELDS, GEOCODE_QA_FIELDS, geocode_attributes, reverse_attributes
+from .server_discovery import has_geocoding_data
+from .server_manager import (
+    STATE_ERROR,
+    STATE_EXTERNAL,
+    STATE_NOT_INSTALLED,
+    STATE_RUNNING,
+    STATE_STARTING,
+    STATE_STOPPED,
+    STATE_STOPPING,
+    MailwomanServerManager,
+    get_shared_server_manager,
+)
 
 WGS84 = "EPSG:4326"
 PINS_LAYER_NAME = "Mailwoman Pins"
 _LOG = logging.getLogger(__name__)
+_INSTALL_CMD = "npm install -g mailwoman"
+
+_DOT_COLOR: dict[str, str] = {
+    STATE_RUNNING: "#16a34a",
+    STATE_EXTERNAL: "#16a34a",
+    STATE_STARTING: "#d97706",
+    STATE_STOPPING: "#d97706",
+    STATE_STOPPED: "#6b7280",
+    STATE_NOT_INSTALLED: "#dc2626",
+    STATE_ERROR: "#dc2626",
+}
 
 
 def _extract_component_rows(payload: Mapping[str, Any]) -> list[tuple[str, str]]:
@@ -281,15 +305,15 @@ class MailwomanDockWidget(QgsDockWidget):
         parent: Any = None,
         *,
         on_open_settings: Callable[[], None] | None = None,
-        on_open_welcome: Callable[[], None] | None = None,
         endpoint_override: str | None = None,
+        server_manager: MailwomanServerManager | None = None,
     ) -> None:
         super().__init__("Mailwoman", parent)
         self.setObjectName("MailwomanDockWidget")
         self.iface = iface
         self._on_open_settings = on_open_settings
-        self._on_open_welcome = on_open_welcome
         self._endpoint_override = endpoint_override
+        self._server_manager = server_manager if server_manager is not None else get_shared_server_manager()
 
         self._active_tasks: list[QgsTask] = []
         self._marker: Any = None
@@ -298,21 +322,43 @@ class MailwomanDockWidget(QgsDockWidget):
 
         container = QWidget(self)
         root = QVBoxLayout(container)
+        root.setSpacing(8)
 
-        # --- Server health strip ---
+        # --- Compact Server Status Strip ---
         health_row = QHBoxLayout()
         self.health_label = QLabel(f"Server: {self._endpoint()}", container)
         self.health_label.setWordWrap(True)
         health_row.addWidget(self.health_label, 1)
 
-        self.refresh_health_btn = QPushButton("Check", container)
-        self.refresh_health_btn.clicked.connect(self.refresh_health)
-        health_row.addWidget(self.refresh_health_btn)
+        self.server_action_btn = QPushButton("Start", container)
+        self.server_action_btn.clicked.connect(self._handle_server_action)
+        health_row.addWidget(self.server_action_btn)
 
-        self.setup_btn = QPushButton("Setup…", container)
-        self.setup_btn.clicked.connect(self._handle_open_welcome)
-        health_row.addWidget(self.setup_btn)
+        self.settings_btn = QPushButton("Settings…", container)
+        self.settings_btn.clicked.connect(self._handle_open_settings)
+        health_row.addWidget(self.settings_btn)
         root.addLayout(health_row)
+
+        # --- Contextual Inline Setup / Data Notice Banner (hidden when healthy with data) ---
+        self.notice_frame = QFrame(container)
+        notice_layout = QVBoxLayout(self.notice_frame)
+        notice_layout.setContentsMargins(6, 6, 6, 6)
+        self.notice_label = QLabel("", self.notice_frame)
+        self.notice_label.setWordWrap(True)
+        notice_layout.addWidget(self.notice_label)
+
+        notice_btn_row = QHBoxLayout()
+        self.install_data_btn = QPushButton("Install Candidate Data", self.notice_frame)
+        self.install_data_btn.clicked.connect(self._handle_install_data)
+        notice_btn_row.addWidget(self.install_data_btn)
+
+        self.copy_install_btn = QPushButton("Copy Install Command", self.notice_frame)
+        self.copy_install_btn.clicked.connect(self._copy_install_command)
+        notice_btn_row.addWidget(self.copy_install_btn)
+        notice_btn_row.addStretch(1)
+        notice_layout.addLayout(notice_btn_row)
+        self.notice_frame.hide()
+        root.addWidget(self.notice_frame)
 
         # --- Tabs: Forward Search / Reverse Inspect ---
         self.tabs = QTabWidget(container)
@@ -322,8 +368,122 @@ class MailwomanDockWidget(QgsDockWidget):
 
         self.setWidget(container)
 
+        if self._server_manager is not None and self._endpoint_override is None:
+            self._server_manager.stateChanged.connect(self._on_manager_state_changed)
+            self._server_manager.healthUpdated.connect(self._on_manager_health_updated)
+            self._server_manager.dataPullStateChanged.connect(self._on_data_pull_changed)
+            self._sync_server_strip()
+        else:
+            self.server_action_btn.setText("Check")
+
     def _endpoint(self) -> str:
         return self._endpoint_override or settings.endpoint()
+
+    def _sync_server_strip(self) -> None:
+        if self._endpoint_override is not None or settings.server_mode() != settings.SERVER_MODE_MANAGED:
+            self.health_label.setText(f"Remote: {self._endpoint()}")
+            self.server_action_btn.setText("Check")
+            self.server_action_btn.setEnabled(True)
+            self.notice_frame.hide()
+            return
+
+        mgr = self._server_manager
+        if mgr is None:
+            self.health_label.setText(f"Local: {self._endpoint()}")
+            self.server_action_btn.setText("Check")
+            self.notice_frame.hide()
+            return
+
+        state = mgr.state
+        color = _DOT_COLOR.get(state, "#6b7280")
+        port = settings.local_port()
+        if state == STATE_RUNNING:
+            self.health_label.setText(f'<span style="color:{color};">●</span> Local server (:{port})')
+            self.server_action_btn.setText("Stop")
+            self.server_action_btn.setEnabled(True)
+        elif state == STATE_EXTERNAL:
+            self.health_label.setText(f'<span style="color:{color};">●</span> Local server (:{port}, external)')
+            self.server_action_btn.setText("Check")
+            self.server_action_btn.setEnabled(True)
+        elif state == STATE_STARTING:
+            self.health_label.setText(f'<span style="color:{color};">●</span> Starting local server (:{port})…')
+            self.server_action_btn.setText("Starting…")
+            self.server_action_btn.setEnabled(False)
+        elif state == STATE_STOPPING:
+            self.health_label.setText(f'<span style="color:{color};">●</span> Stopping local server…')
+            self.server_action_btn.setText("Stopping…")
+            self.server_action_btn.setEnabled(False)
+        elif state == STATE_NOT_INSTALLED:
+            self.health_label.setText(f'<span style="color:{color};">●</span> Mailwoman CLI not found')
+            self.server_action_btn.setText("Retry")
+            self.server_action_btn.setEnabled(True)
+        elif state == STATE_ERROR:
+            self.health_label.setText(f'<span style="color:{color};">●</span> Server error (see Settings)')
+            self.server_action_btn.setText("Start")
+            self.server_action_btn.setEnabled(True)
+        else:
+            self.health_label.setText(f'<span style="color:{color};">●</span> Local server stopped')
+            self.server_action_btn.setText("Start")
+            self.server_action_btn.setEnabled(True)
+
+        # Inline guidance banner
+        if state == STATE_NOT_INSTALLED:
+            self.notice_label.setText(
+                f"Install Node.js and run <code>{_INSTALL_CMD}</code> so QGIS can manage the local server, "
+                "or switch to a Remote server in Settings."
+            )
+            self.install_data_btn.hide()
+            self.copy_install_btn.show()
+            self.notice_frame.show()
+        elif state in (STATE_RUNNING, STATE_EXTERNAL) and mgr.health is not None and not has_geocoding_data(mgr.health):
+            self.notice_label.setText(
+                "Parse & Format are ready. Download candidate gazetteer data to enable forward and reverse geocoding."
+            )
+            self.install_data_btn.show()
+            self.install_data_btn.setEnabled(not mgr.is_pulling_data)
+            self.copy_install_btn.hide()
+            self.notice_frame.show()
+        else:
+            self.notice_frame.hide()
+
+    def _on_manager_state_changed(self, _state: str, _message: str) -> None:
+        self._sync_server_strip()
+
+    def _on_manager_health_updated(self, _health: Any) -> None:
+        self._sync_server_strip()
+
+    def _on_data_pull_changed(self, running: bool, message: str) -> None:
+        self.install_data_btn.setEnabled(not running)
+        if message:
+            self.notice_label.setText(message)
+            self.notice_frame.show()
+        if not running:
+            self._sync_server_strip()
+
+    def _handle_server_action(self) -> None:
+        if self._endpoint_override is not None or settings.server_mode() != settings.SERVER_MODE_MANAGED:
+            self.refresh_health()
+            return
+        mgr = self._server_manager
+        if mgr is None:
+            self.refresh_health()
+            return
+        if mgr.state == STATE_RUNNING:
+            mgr.stop(wait_ms=1500)
+        elif mgr.state == STATE_EXTERNAL:
+            mgr.refresh_health()
+        else:
+            mgr.start()
+
+    def _handle_install_data(self) -> None:
+        if self._server_manager is not None:
+            self._server_manager.pull_candidate_data()
+
+    def _copy_install_command(self) -> None:
+        clipboard = QgsApplication.clipboard()
+        if clipboard is not None:
+            clipboard.setText(_INSTALL_CMD)
+            self.notice_label.setText(f"Copied <code>{_INSTALL_CMD}</code>. After installing, click Retry.")
 
     def _build_search_tab(self) -> None:
         tab = QWidget(self.tabs)
@@ -374,7 +534,6 @@ class MailwomanDockWidget(QgsDockWidget):
         header.setSectionResizeMode(1, HEADER_RESIZE_STRETCH)
         layout.addWidget(self.components_table, 1)
 
-        # Result actions
         btn_row1 = QHBoxLayout()
         self.zoom_btn = QPushButton("Zoom & Pin", tab)
         self.zoom_btn.setEnabled(False)
@@ -408,7 +567,7 @@ class MailwomanDockWidget(QgsDockWidget):
         coord_group = QGroupBox("Coordinate (WGS 84)", tab)
         coord_row = QHBoxLayout(coord_group)
         self.rev_coord_edit = QLineEdit(coord_group)
-        self.rev_coord_edit.setPlaceholderText("lat, lon (or use Reverse Geocode map tool)")
+        self.rev_coord_edit.setPlaceholderText("lat, lon (or click the map with the Reverse tool)")
         self.rev_coord_edit.returnPressed.connect(self.run_manual_reverse)
         coord_row.addWidget(self.rev_coord_edit, 1)
 
@@ -418,7 +577,7 @@ class MailwomanDockWidget(QgsDockWidget):
         layout.addWidget(coord_group)
 
         self.reverse_status_label = QLabel(
-            "Activate the Reverse Geocode toolbar button and click the map, or enter lat, lon above.", tab
+            "Activate the crosshair pin tool on the toolbar and click the map, or enter lat, lon above.", tab
         )
         self.reverse_status_label.setWordWrap(True)
         layout.addWidget(self.reverse_status_label)
@@ -475,15 +634,13 @@ class MailwomanDockWidget(QgsDockWidget):
         self._active_tasks.clear()
         self.clear_marker()
 
-    def _handle_open_welcome(self) -> None:
-        if self._on_open_welcome is not None:
-            self._on_open_welcome()
-        elif self._on_open_settings is not None:
+    def _handle_open_settings(self) -> None:
+        if self._on_open_settings is not None:
             self._on_open_settings()
 
     def refresh_health(self) -> HealthCheckTask:
         endpoint = self._endpoint()
-        self.refresh_health_btn.setEnabled(False)
+        self.server_action_btn.setEnabled(False)
         self.health_label.setText(f"Checking {endpoint}…")
 
         task_holder: list[HealthCheckTask] = []
@@ -491,7 +648,7 @@ class MailwomanDockWidget(QgsDockWidget):
         def _on_done(ok: bool, health: dict[str, Any] | None, err: str | None) -> None:
             if task_holder:
                 self._release_task(task_holder[0])
-            self.refresh_health_btn.setEnabled(True)
+            self.server_action_btn.setEnabled(True)
             if ok:
                 self.health_label.setText(format_health_summary(endpoint, health))
             else:

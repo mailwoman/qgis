@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Mailwoman Reverse Geocode">
+  <!-- Transparent crosshair target + map pin so this button is visually distinct from the solid magenta Mailwoman seal -->
+  <circle cx="60" cy="60" r="42" fill="none" stroke="#ff00b0" stroke-width="9"></circle>
+  <line x1="60" y1="6" x2="60" y2="26" stroke="#ff00b0" stroke-width="9" stroke-linecap="round"></line>
+  <line x1="60" y1="94" x2="60" y2="114" stroke="#ff00b0" stroke-width="9" stroke-linecap="round"></line>
+  <line x1="6" y1="60" x2="26" y2="60" stroke="#ff00b0" stroke-width="9" stroke-linecap="round"></line>
+  <line x1="94" y1="60" x2="114" y2="60" stroke="#ff00b0" stroke-width="9" stroke-linecap="round"></line>
+  <path d="M60 34 C48 34 40 42 40 53 C40 67 60 86 60 86 C60 86 80 67 80 53 C80 42 72 34 60 34 Z" fill="#ff00b0"></path>
+  <circle cx="60" cy="53" r="8" fill="#ffffff"></circle>
+</svg>

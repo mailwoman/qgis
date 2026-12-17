@@ -37,11 +37,14 @@ def _read_plugin_version() -> str:
                     return version
     except OSError as exc:
         _LOG.debug("Could not read version from metadata.txt: %s", exc)
-    return "1.1.0"
+    return "2.0.0"
 
+
+#: Default port for local ``mailwoman serve`` instances.
+DEFAULT_PORT = 9895
 
 #: Default server endpoint for local ``mailwoman serve`` instances.
-DEFAULT_ENDPOINT = "http://127.0.0.1:3000"
+DEFAULT_ENDPOINT = f"http://127.0.0.1:{DEFAULT_PORT}"
 
 #: Server default per-request row cap for ``POST /v1/batch``.
 MAX_BATCH_SIZE = 500

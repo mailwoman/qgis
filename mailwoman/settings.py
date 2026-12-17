@@ -12,6 +12,7 @@ from .client import (
     DEFAULT_BATCH_SIZE,
     DEFAULT_CONCURRENCY,
     DEFAULT_ENDPOINT,
+    DEFAULT_PORT,
     DEFAULT_TIMEOUT_S,
     MAX_BATCH_SIZE,
     MailwomanClient,
@@ -21,11 +22,92 @@ _LOG = logging.getLogger(__name__)
 _PREFIX = "mailwoman/"
 MAX_CONCURRENCY = 8
 
+SERVER_MODE_MANAGED = "managed"
+SERVER_MODE_REMOTE = "remote"
+VALID_SERVER_MODES = (SERVER_MODE_MANAGED, SERVER_MODE_REMOTE)
 
-def endpoint() -> str:
+
+def _as_bool(value: Any, default: bool) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        lower = value.strip().lower()
+        if lower in ("1", "true", "yes", "on"):
+            return True
+        if lower in ("0", "false", "no", "off"):
+            return False
+    if isinstance(value, (int, float)):
+        return bool(value)
+    return default
+
+
+def server_mode() -> str:
+    value = QgsSettings().value(_PREFIX + "server_mode", SERVER_MODE_MANAGED)
+    text = str(value).strip().lower() if value is not None else ""
+    return text if text in VALID_SERVER_MODES else SERVER_MODE_MANAGED
+
+
+def set_server_mode(mode: str) -> None:
+    clean = mode.strip().lower()
+    if clean not in VALID_SERVER_MODES:
+        clean = SERVER_MODE_MANAGED
+    QgsSettings().setValue(_PREFIX + "server_mode", clean)
+
+
+def local_port() -> int:
+    try:
+        raw = int(QgsSettings().value(_PREFIX + "local_port", DEFAULT_PORT))
+    except (TypeError, ValueError):
+        raw = DEFAULT_PORT
+    return max(1024, min(65535, raw))
+
+
+def set_local_port(port: int) -> None:
+    QgsSettings().setValue(_PREFIX + "local_port", max(1024, min(65535, int(port))))
+
+
+def local_endpoint(port: int | None = None) -> str:
+    resolved = local_port() if port is None else max(1024, min(65535, int(port)))
+    return f"http://127.0.0.1:{resolved}"
+
+
+def auto_start_server() -> bool:
+    return _as_bool(QgsSettings().value(_PREFIX + "auto_start_server", True), True)
+
+
+def set_auto_start_server(enabled: bool) -> None:
+    QgsSettings().setValue(_PREFIX + "auto_start_server", bool(enabled))
+
+
+def executable_path() -> str:
+    value = QgsSettings().value(_PREFIX + "executable_path", "")
+    return str(value).strip() if value is not None else ""
+
+
+def set_executable_path(value: str) -> None:
+    QgsSettings().setValue(_PREFIX + "executable_path", value.strip())
+
+
+def data_root() -> str:
+    value = QgsSettings().value(_PREFIX + "data_root", "")
+    return str(value).strip() if value is not None else ""
+
+
+def set_data_root(value: str) -> None:
+    QgsSettings().setValue(_PREFIX + "data_root", value.strip())
+
+
+def remote_endpoint() -> str:
     value = QgsSettings().value(_PREFIX + "endpoint", DEFAULT_ENDPOINT)
     text = str(value).strip().rstrip("/") if value is not None else ""
     return text or DEFAULT_ENDPOINT
+
+
+def endpoint() -> str:
+    """Return the active Mailwoman server URL for the configured server mode."""
+    if server_mode() == SERVER_MODE_MANAGED:
+        return local_endpoint()
+    return remote_endpoint()
 
 
 def set_endpoint(value: str) -> None:
@@ -108,19 +190,16 @@ def resolve_auth_credentials(
                 loaded = auth_manager.loadAuthenticationConfig(cfg_id, cfg, True)
                 if loaded and cfg.isValid():
                     cmap: dict[str, Any] = dict(cfg.configMap() or {})
-                    # Check common QGIS auth plugin fields.
                     for key in ("token", "access_token", "bearer_token", "apikey", "api_key"):
                         val = cmap.get(key)
                         if isinstance(val, str) and val.strip():
                             return val.strip(), extra_headers
-                    # APIHeader stores arbitrary header_name -> header_value pairs in configMap.
                     if cfg.method() == "APIHeader":
                         for header_name, header_val in cmap.items():
                             if isinstance(header_name, str) and isinstance(header_val, str) and header_val.strip():
                                 extra_headers[header_name] = header_val.strip()
                         if extra_headers:
                             return None, extra_headers
-                    # Basic auth with empty username and non-empty password acts as a token.
                     password = cmap.get("password")
                     username = cmap.get("username")
                     if (
@@ -130,7 +209,6 @@ def resolve_auth_credentials(
                     ):
                         return password.strip(), extra_headers
         except Exception as exc:
-            # Never crash when QgsAuthManager is uninitialized (e.g. headless mode).
             _LOG.debug("Skipping QgsAuthManager lookup for %s: %s", cfg_id, exc)
 
     return (token_override or None), extra_headers
@@ -144,9 +222,19 @@ def client(
     timeout_override: float | None = None,
 ) -> MailwomanClient:
     """Create a configured ``MailwomanClient`` using plugin settings and optional overrides."""
-    resolved_token, extra_headers = resolve_auth_credentials(auth_cfg_override, token_override)
+    resolved_endpoint = endpoint_override or endpoint()
+    use_auth = (
+        endpoint_override is not None
+        or auth_cfg_override is not None
+        or token_override is not None
+        or server_mode() == SERVER_MODE_REMOTE
+    )
+    resolved_token: str | None = None
+    extra_headers: dict[str, str] = {}
+    if use_auth:
+        resolved_token, extra_headers = resolve_auth_credentials(auth_cfg_override, token_override)
     return MailwomanClient(
-        endpoint_override or endpoint(),
+        resolved_endpoint,
         token=resolved_token,
         headers=extra_headers or None,
         timeout=timeout_override if timeout_override is not None else timeout_s(),

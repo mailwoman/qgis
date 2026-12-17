@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from .client import DEFAULT_ENDPOINT, MailwomanError
+from .client import DEFAULT_ENDPOINT, DEFAULT_PORT, MailwomanError
 
 DOCS_QGIS_URL = "https://mailwoman.post/guides/use-qgis-plugin"
 DOCS_DATA_URL = "https://mailwoman.post/reference/data-and-locales"
@@ -33,9 +33,8 @@ def format_user_error(error: Exception | str, endpoint: str | None = None) -> st
     if status == 403 and "origin not allowed" in lower:
         return (
             f"The server at {target} rejected this desktop client (HTTP 403: origin not allowed). "
-            "api.mailwoman.post is restricted to the browser demo. Start a local server with "
-            "`npx mailwoman serve` and set the URL to http://127.0.0.1:3000 in Settings -> Options -> Mailwoman, "
-            "or point to your team's Mailwoman server."
+            "api.mailwoman.post is restricted to the browser demo. Use the Local (managed by QGIS) server "
+            f"on port {DEFAULT_PORT} or point to your team's Mailwoman server in Settings -> Options -> Mailwoman."
         )
 
     if status in (401, 403):
@@ -76,8 +75,8 @@ def format_user_error(error: Exception | str, endpoint: str | None = None) -> st
     ):
         return (
             f"Could not connect to {target}. "
-            "Start a local server with `npx mailwoman serve` (default port 3000) "
-            "or update the URL in Settings -> Options -> Mailwoman."
+            "Click Start Server in the Mailwoman panel or configure your server in Settings -> Options -> Mailwoman "
+            f"(default local port {DEFAULT_PORT})."
         )
 
     if "openstreetmap" in lower and "batch" in lower:

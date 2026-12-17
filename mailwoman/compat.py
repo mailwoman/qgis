@@ -22,7 +22,7 @@ from qgis.core import (
     QgsTask,
     QgsWkbTypes,
 )
-from qgis.PyQt.QtCore import QMetaType, Qt, QVariant
+from qgis.PyQt.QtCore import QMetaType, QProcess, Qt, QVariant
 from qgis.PyQt.QtWidgets import QAbstractItemView, QHeaderView, QLineEdit
 
 try:
@@ -115,6 +115,10 @@ TEXT_INTERACTION_LINKS = _enum_member(
     Qt, "TextInteractionFlag", "TextBrowserInteraction", getattr(Qt, "TextBrowserInteraction", 13)
 )
 CURSOR_CROSS = _enum_member(Qt, "CursorShape", "CrossCursor", getattr(Qt, "CrossCursor", 2))
+PROCESS_CHANNEL_MERGED = _enum_member(
+    QProcess, "ProcessChannelMode", "MergedChannels", getattr(QProcess, "MergedChannels", 1)
+)
+PROCESS_STATE_NOT_RUNNING = _enum_member(QProcess, "ProcessState", "NotRunning", getattr(QProcess, "NotRunning", 0))
 
 
 def make_qgs_field(name: str, kind: str, comment: str = "") -> QgsField:
@@ -190,6 +194,8 @@ __all__ = [
     "PARAM_FIELD_STRING",
     "PARAM_FLAG_ADVANCED",
     "PARAM_NUMBER_INTEGER",
+    "PROCESS_CHANNEL_MERGED",
+    "PROCESS_STATE_NOT_RUNNING",
     "QAction",
     "SELECTION_BEHAVIOR_ROWS",
     "SINK_FLAG_FAST_INSERT",

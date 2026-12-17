@@ -28,25 +28,27 @@ class TestLocatorAndOptionsMetadata(unittest.TestCase):
         parser.read(meta_path, encoding="utf-8")
         general = parser["general"]
         self.assertEqual(general["name"], "Mailwoman Address Geocoder")
-        self.assertEqual(general["version"], "1.1.0")
+        self.assertEqual(general["version"], "2.0.0")
         self.assertEqual(general["qgisMinimumVersion"], "3.34")
         self.assertEqual(general["qgisMaximumVersion"], "4.99")
         self.assertNotIn("supportsQt6", general)
         self.assertEqual(general["email"], "hello@sister.software")
         self.assertEqual(general["repository"], "https://github.com/mailwoman/qgis")
         self.assertEqual(general["tracker"], "https://github.com/mailwoman/qgis/issues")
-        self.assertEqual(general["homepage"], "https://mailwoman.post")
+        self.assertEqual(general["homepage"], "https://mailwoman.post/guides/use-qgis-plugin")
         self.assertEqual(general["icon"], "icon.svg")
         self.assertIn("•", general["about"])
         self.assertNotIn("###", general["about"])
 
-    def test_icon_svg_exists_and_is_valid_svg(self) -> None:
+    def test_distinct_toolbar_svg_icons_exist(self) -> None:
         import pathlib
 
-        icon_path = pathlib.Path(__file__).resolve().parent.parent / "mailwoman" / "icon.svg"
-        text = icon_path.read_text(encoding="utf-8")
-        self.assertIn("<svg", text)
-        self.assertIn("</svg>", text)
+        plugin_dir = pathlib.Path(__file__).resolve().parent.parent / "mailwoman"
+        seal_text = (plugin_dir / "icon.svg").read_text(encoding="utf-8")
+        reverse_text = (plugin_dir / "reverse_icon.svg").read_text(encoding="utf-8")
+        self.assertIn("<svg", seal_text)
+        self.assertIn("<svg", reverse_text)
+        self.assertNotEqual(seal_text, reverse_text)
 
     @unittest.skipUnless(HAS_QGIS, "PyQGIS not installed in this Python environment")
     def test_options_health_summary_and_locator_label_helpers(self) -> None:

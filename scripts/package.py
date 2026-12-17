@@ -19,6 +19,7 @@ REQUIRED_ARCHIVE_FILES = (
     f"{PLUGIN_DIR_NAME}/__init__.py",
     f"{PLUGIN_DIR_NAME}/metadata.txt",
     f"{PLUGIN_DIR_NAME}/icon.svg",
+    f"{PLUGIN_DIR_NAME}/reverse_icon.svg",
     f"{PLUGIN_DIR_NAME}/LICENSE",
 )
 REQUIRED_METADATA_KEYS = (

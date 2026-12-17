@@ -16,8 +16,8 @@ class TestErrorAndHealthFormatting(unittest.TestCase):
             endpoint="https://api.mailwoman.post",
         )
         self.assertIn("origin not allowed", msg)
-        self.assertIn("npx mailwoman serve", msg)
-        self.assertIn("127.0.0.1:3000", msg)
+        self.assertIn("9895", msg)
+        self.assertIn("Settings -> Options -> Mailwoman", msg)
 
     def test_auth_error_points_to_settings(self) -> None:
         msg = format_user_error(MailwomanError("unauthorized", status=401), endpoint="https://geo.example.com")
@@ -38,13 +38,13 @@ class TestErrorAndHealthFormatting(unittest.TestCase):
         self.assertIn("mailwoman data pull", msg)
         self.assertIn("Parse and Format", msg)
 
-    def test_connection_refused_mentions_port_3000(self) -> None:
+    def test_connection_refused_mentions_port_9895(self) -> None:
         msg = format_user_error(
-            MailwomanError("Could not reach the Mailwoman server at http://127.0.0.1:3000/health: Connection refused"),
-            endpoint="http://127.0.0.1:3000",
+            MailwomanError("Could not reach the Mailwoman server at http://127.0.0.1:9895/health: Connection refused"),
+            endpoint="http://127.0.0.1:9895",
         )
-        self.assertIn("npx mailwoman serve", msg)
-        self.assertIn("3000", msg)
+        self.assertIn("Start Server", msg)
+        self.assertIn("9895", msg)
 
     def test_health_summary_includes_model_and_data_counts(self) -> None:
         summary = format_health_summary(

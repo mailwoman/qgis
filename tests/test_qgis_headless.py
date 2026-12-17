@@ -421,11 +421,11 @@ class TestQgisHeadless(unittest.TestCase):
         err_filt.triggerResult(err_fetched[0])
         self.assertEqual(iface.options_opened, ["Mailwoman"])
 
-    def test_dock_map_tool_welcome_and_plugin_lifecycle(self) -> None:
+    def test_dock_map_tool_and_plugin_lifecycle(self) -> None:
+        from mailwoman import settings
         from mailwoman.dock import PINS_LAYER_NAME, MailwomanDockWidget
         from mailwoman.map_tool import transform_point_to_wgs84
         from mailwoman.plugin import MailwomanPlugin
-        from mailwoman.welcome import MailwomanWelcomeDialog
         from qgis.gui import QgsMapCanvas
 
         canvas = QgsMapCanvas()
@@ -475,9 +475,8 @@ class TestQgisHeadless(unittest.TestCase):
             dock.cleanup()
             QgsProject.instance().removeMapLayer(pins_layer.id())
 
-        # Welcome dialog constructs cleanly.
-        welcome = MailwomanWelcomeDialog()
-        self.assertIn("npx mailwoman serve", welcome.commands_edit.toPlainText())
+        # Disable auto-start during headless lifecycle test so no external CLI is spawned.
+        settings.set_auto_start_server(False)
 
         # Full plugin initGui() / unload() lifecycle leaves no leaked registrations.
         # removeProvider deletes the C++ QgsProcessingProvider instance, so recreate
@@ -492,12 +491,20 @@ class TestQgisHeadless(unittest.TestCase):
             self.assertGreaterEqual(len(iface.menu_actions), 8)
             self.assertEqual(len(iface.docks), 1)
             self.assertIsNotNone(plugin.reverse_tool)
+            self.assertIsNotNone(plugin.server_manager)
+            self.assertIsNotNone(plugin.dock_action)
+            self.assertIsNotNone(plugin.reverse_tool_action)
+            assert plugin.dock_action is not None and plugin.reverse_tool_action is not None
+            self.assertFalse(plugin.dock_action.icon().isNull())
+            self.assertFalse(plugin.reverse_tool_action.icon().isNull())
             plugin.unload()
             self.assertEqual(len(iface.menu_actions), 0)
             self.assertEqual(len(iface.docks), 0)
             self.assertEqual(len(iface.locator_filters), 0)
             self.assertEqual(len(iface.options_factories), 0)
+            self.assertIsNone(plugin.server_manager)
         finally:
+            settings.set_auto_start_server(True)
             type(self).provider = MailwomanProvider()
             self.qgs.processingRegistry().addProvider(type(self).provider)
 
@@ -516,22 +523,36 @@ class TestQgisHeadless(unittest.TestCase):
         )
         self.assertFalse(ok)
 
-    def test_options_page_and_async_health_check_task(self) -> None:
+    def test_options_page_modes_and_async_health_check_task(self) -> None:
         from mailwoman import settings
-        from mailwoman.client import DEFAULT_ENDPOINT
+        from mailwoman.client import DEFAULT_PORT
         from mailwoman.options import HealthCheckTask, MailwomanOptionsFactory
 
         factory = MailwomanOptionsFactory()
         self.assertFalse(factory.icon().isNull())
         page = factory.createWidget(None)
-        page._apply_local_default()
-        self.assertEqual(page.endpoint_edit.text(), DEFAULT_ENDPOINT)
+
+        # Managed local mode defaults to port 9895.
+        page.managed_radio.setChecked(True)
+        page.port_spin.setValue(DEFAULT_PORT)
         page.batch_size_spin.setValue(200)
         page.concurrency_spin.setValue(3)
         page.apply()
-        self.assertEqual(settings.endpoint(), DEFAULT_ENDPOINT)
+        self.assertEqual(settings.server_mode(), settings.SERVER_MODE_MANAGED)
+        self.assertEqual(settings.local_port(), 9895)
+        self.assertEqual(settings.endpoint(), "http://127.0.0.1:9895")
         self.assertEqual(settings.batch_size(), 200)
         self.assertEqual(settings.concurrency(), 3)
+
+        # Remote mode switches active endpoint cleanly.
+        page.remote_radio.setChecked(True)
+        page.endpoint_edit.setText("https://geo.example.com")
+        page.apply()
+        self.assertEqual(settings.server_mode(), settings.SERVER_MODE_REMOTE)
+        self.assertEqual(settings.endpoint(), "https://geo.example.com")
+
+        # Restore managed default for clean state.
+        settings.set_server_mode(settings.SERVER_MODE_MANAGED)
 
         with FakeServer() as server:
             done_payload: list[tuple[bool, Any, Any]] = []
