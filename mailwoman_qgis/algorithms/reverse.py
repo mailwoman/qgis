@@ -3,8 +3,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Any, Iterator
+from typing import Any
 
 from qgis.core import (
     QgsCoordinateReferenceSystem,
@@ -54,7 +55,9 @@ class ReverseGeocodeAlgorithm(MailwomanAlgorithm):
         return ReverseGeocodeAlgorithm()
 
     def initAlgorithm(self, config: Any = None) -> None:
-        self.addParameter(QgsProcessingParameterFeatureSource(self.INPUT, "Input point layer", [SOURCE_TYPE_VECTOR_POINT]))
+        self.addParameter(
+            QgsProcessingParameterFeatureSource(self.INPUT, "Input point layer", [SOURCE_TYPE_VECTOR_POINT])
+        )
         self.add_connection_parameters()
         self.addParameter(QgsProcessingParameterFeatureSink(self.OUTPUT, "Reverse geocoded", SOURCE_TYPE_VECTOR_POINT))
 
@@ -131,6 +134,7 @@ class ReverseGeocodeAlgorithm(MailwomanAlgorithm):
                 )
 
         with self.client_for(parameters, context) as client:
+
             def _process_chunk(
                 chunk: list[_ReverseInputRow],
             ) -> dict[tuple[float, float], tuple[dict[str, Any] | None, str | None]]:
@@ -169,6 +173,8 @@ class ReverseGeocodeAlgorithm(MailwomanAlgorithm):
                 for item in chunk:
                     if feedback.isCanceled():
                         break
+                    result: dict[str, Any] | None
+                    error: str | None
                     if item.geom_error is not None or item.coord_key is None:
                         result, error = None, item.geom_error or "Empty geometry"
                     else:

@@ -8,7 +8,6 @@ import time
 from typing import Any
 
 from qgis.core import (
-    Qgis,
     QgsCoordinateReferenceSystem,
     QgsCoordinateTransform,
     QgsLocatorFilter,
@@ -279,9 +278,7 @@ class MailwomanLocatorFilter(QgsLocatorFilter):
         # Ensure the canvas has a finite non-empty extent before zoomScale (e.g. blank project).
         if canvas.extent().isEmpty():
             delta = 0.005 if (not dest_crs.isValid() or dest_crs.isGeographic()) else 500.0
-            canvas.setExtent(
-                QgsRectangle(point.x() - delta, point.y() - delta, point.x() + delta, point.y() + delta)
-            )
+            canvas.setExtent(QgsRectangle(point.x() - delta, point.y() - delta, point.x() + delta, point.y() + delta))
         canvas.setCenter(point)
         canvas.zoomScale(_scale_for_kind(data.get("kind")))
         self._marker_state.place(canvas, point)

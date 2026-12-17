@@ -6,6 +6,29 @@ on:
   pull_request:
 
 jobs:
+  lint-typecheck-security:
+    name: Ruff, mypy, and Bandit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.13.17"
+          enable-cache: true
+      - name: Sync dev toolchain
+        run: uv sync --frozen --group dev
+      - name: Ruff lint
+        run: uv run ruff check
+      - name: Ruff format check
+        run: uv run ruff format --check
+      - name: Mypy strict typecheck
+        run: uv run mypy
+      - name: Bandit security scan
+        run: uv run bandit -c pyproject.toml -r mailwoman_qgis
+      - name: Validate QGIS plugin archive
+        run: uv run python scripts/package.py --check
+
   unit-and-package:
     name: Pure-Python unit tests & packaging
     runs-on: ubuntu-latest

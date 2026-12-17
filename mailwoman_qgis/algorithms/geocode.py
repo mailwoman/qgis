@@ -3,8 +3,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Any, Iterator
+from typing import Any
 
 from qgis.core import (
     QgsCoordinateReferenceSystem,
@@ -44,7 +45,7 @@ class GeocodeAlgorithm(MailwomanAlgorithm):
     def shortHelpString(self) -> str:
         return (
             "Geocodes addresses evaluated from a field or QGIS expression (for example "
-            "\"address\" or concat(\"street\", ', ', \"city\", ' ', \"postcode\")) using a Mailwoman "
+            '"address" or concat("street", \', \', "city", \' \', "postcode")) using a Mailwoman '
             "server and writes a WGS 84 (EPSG:4326) point layer.\n\n"
             "Features are streamed in bounded chunks with concurrent batch HTTP requests so large "
             "layers run with constant memory. Each output feature preserves input attributes and "
@@ -111,7 +112,9 @@ class GeocodeAlgorithm(MailwomanAlgorithm):
                 raise QgsProcessingException(str(error)) from error
             model = health.get("model") if isinstance(health.get("model"), dict) else {}
             if model:
-                feedback.pushInfo(f"Mailwoman server {client.endpoint}: model {model.get('name')} {model.get('version')}")
+                feedback.pushInfo(
+                    f"Mailwoman server {client.endpoint}: model {model.get('name')} {model.get('version')}"
+                )
             else:
                 feedback.pushInfo(f"Mailwoman server {client.endpoint}: ready")
 

@@ -179,7 +179,7 @@ class TestQgisHeadless(unittest.TestCase):
                 "mailwoman:geocode",
                 {
                     "INPUT": self._multi_column_layer(),
-                    "ADDRESS_EXPRESSION": "concat(\"street\", ', ', \"city\", ' ', \"postcode\")",
+                    "ADDRESS_EXPRESSION": 'concat("street", \', \', "city", \' \', "postcode")',
                     "ENDPOINT": server.url,
                     "KEEP_UNMATCHED": False,
                     "OUTPUT": "TEMPORARY_OUTPUT",
@@ -228,8 +228,8 @@ class TestQgisHeadless(unittest.TestCase):
 
         test_points = [
             (0, QgsPointXY(-74.0060, 40.7128)),  # New York
-            (1, QgsPointXY(-0.1278, 51.5074)),   # London
-            (2, QgsPointXY(2.3522, 48.8566)),    # Paris
+            (1, QgsPointXY(-0.1278, 51.5074)),  # London
+            (2, QgsPointXY(2.3522, 48.8566)),  # Paris
         ]
         feats = []
         for idx, pt4326 in test_points:
@@ -273,10 +273,9 @@ class TestQgisHeadless(unittest.TestCase):
         self.assertEqual(by_id[3]["mw_error"], "Empty geometry")
 
     def test_locator_filter_search_fallback_and_trigger_crs_transform(self) -> None:
-        from qgis.gui import QgsMapCanvas
-
         from mailwoman_qgis.compat import locator_result_user_data
         from mailwoman_qgis.locator import MailwomanLocatorFilter
+        from qgis.gui import QgsMapCanvas
 
         canvas = QgsMapCanvas()
         canvas.setDestinationCrs(QgsCoordinateReferenceSystem("EPSG:3857"))

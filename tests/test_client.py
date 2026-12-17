@@ -16,6 +16,7 @@ from mailwoman_qgis.client import (
     urllib3,
 )
 from scripts.package import build_zip, validate_zip
+
 from tests.fake_server import FakeServer
 
 

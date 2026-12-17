@@ -12,8 +12,9 @@ import itertools
 import threading
 import time
 from collections import OrderedDict, deque
+from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
-from typing import Callable, Generic, Iterable, Iterator, TypeVar
+from typing import Generic, TypeVar
 
 T = TypeVar("T")
 R = TypeVar("R")
@@ -94,7 +95,8 @@ class ProgressThrottler:
         if (
             force
             or self._last_percent < 0.0
-            or clamped >= 100.0 and self._last_percent < 100.0
+            or clamped >= 100.0
+            and self._last_percent < 100.0
             or (clamped - self._last_percent) >= self._min_delta
             or (now - self._last_time) >= self._min_interval
         ):

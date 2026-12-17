@@ -4,7 +4,8 @@
 from __future__ import annotations
 
 import os
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from qgis.core import QgsApplication, QgsTask
 from qgis.gui import QgsOptionsPageWidget, QgsOptionsWidgetFactory
@@ -22,9 +23,9 @@ from qgis.PyQt.QtWidgets import (
 )
 
 try:
-    from qgis.gui import QgsAuthConfigSelect  # type: ignore[attr-defined]
+    from qgis.gui import QgsAuthConfigSelect
 except ImportError:  # pragma: no cover - optional when built without auth GUI widgets
-    QgsAuthConfigSelect = None  # type: ignore[assignment]
+    QgsAuthConfigSelect = None
 
 from . import settings
 from .client import DEFAULT_ENDPOINT, HOSTED_DEMO_ENDPOINT, MAX_BATCH_SIZE, MailwomanError
@@ -82,7 +83,8 @@ class HealthCheckTask(QgsTask):
 def format_health_summary(endpoint: str, health: dict[str, Any] | None) -> str:
     """Format a concise human-readable connection status message from ``/health``."""
     data = health or {}
-    model = data.get("model") if isinstance(data.get("model"), dict) else {}
+    model_raw = data.get("model")
+    model: dict[str, Any] = model_raw if isinstance(model_raw, dict) else {}
     parts = [f"Connected to {endpoint}"]
     if model.get("name") or model.get("version"):
         parts.append(f"model: {model.get('name', '')} {model.get('version', '')}".strip())

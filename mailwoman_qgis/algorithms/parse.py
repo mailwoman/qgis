@@ -3,8 +3,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Any, Iterator
+from typing import Any
 
 from qgis.core import QgsFeature, QgsGeometry, QgsProcessingException, QgsProcessingParameterFeatureSink
 
@@ -91,6 +92,7 @@ class ParseAlgorithm(MailwomanAlgorithm):
                 )
 
         with self.client_for(parameters, context) as client:
+
             def _process_chunk(chunk: list[_ParseInputRow]) -> dict[str, tuple[dict[str, Any] | None, str | None]]:
                 unique_queries: list[str] = []
                 seen: set[str] = set()

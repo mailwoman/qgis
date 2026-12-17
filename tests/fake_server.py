@@ -82,9 +82,23 @@ KNOWN_REVERSE: list[tuple[float, float, dict[str, Any]]] = [
         {
             "containment": "polygon",
             "hierarchy": [
-                {"id": 85977539, "name": "New York", "placetype": "locality", "country": "US", "lat": 40.7128, "lon": -74.0060},
+                {
+                    "id": 85977539,
+                    "name": "New York",
+                    "placetype": "locality",
+                    "country": "US",
+                    "lat": 40.7128,
+                    "lon": -74.0060,
+                },
                 {"id": 85688543, "name": "New York", "placetype": "region", "country": "US", "lat": 42.9, "lon": -75.5},
-                {"id": 85633793, "name": "United States", "placetype": "country", "country": "US", "lat": 39.8, "lon": -98.5},
+                {
+                    "id": 85633793,
+                    "name": "United States",
+                    "placetype": "country",
+                    "country": "US",
+                    "lat": 39.8,
+                    "lon": -98.5,
+                },
             ],
         },
     ),
@@ -94,9 +108,23 @@ KNOWN_REVERSE: list[tuple[float, float, dict[str, Any]]] = [
         {
             "containment": "polygon",
             "hierarchy": [
-                {"id": 101750367, "name": "London", "placetype": "locality", "country": "GB", "lat": 51.5074, "lon": -0.1278},
+                {
+                    "id": 101750367,
+                    "name": "London",
+                    "placetype": "locality",
+                    "country": "GB",
+                    "lat": 51.5074,
+                    "lon": -0.1278,
+                },
                 {"id": 85683823, "name": "England", "placetype": "region", "country": "GB", "lat": 52.35, "lon": -1.17},
-                {"id": 85633159, "name": "United Kingdom", "placetype": "country", "country": "GB", "lat": 54.0, "lon": -2.0},
+                {
+                    "id": 85633159,
+                    "name": "United Kingdom",
+                    "placetype": "country",
+                    "country": "GB",
+                    "lat": 54.0,
+                    "lon": -2.0,
+                },
             ],
         },
     ),
@@ -106,8 +134,22 @@ KNOWN_REVERSE: list[tuple[float, float, dict[str, Any]]] = [
         {
             "containment": "approximate",
             "hierarchy": [
-                {"id": 101751119, "name": "Paris", "placetype": "locality", "country": "FR", "lat": 48.8566, "lon": 2.3522},
-                {"id": 85683497, "name": "Île-de-France", "placetype": "region", "country": "FR", "lat": 48.85, "lon": 2.35},
+                {
+                    "id": 101751119,
+                    "name": "Paris",
+                    "placetype": "locality",
+                    "country": "FR",
+                    "lat": 48.8566,
+                    "lon": 2.3522,
+                },
+                {
+                    "id": 85683497,
+                    "name": "Île-de-France",
+                    "placetype": "region",
+                    "country": "FR",
+                    "lat": 48.85,
+                    "lon": 2.35,
+                },
                 {"id": 85633147, "name": "France", "placetype": "country", "country": "FR", "lat": 46.2, "lon": 2.2},
             ],
         },
@@ -224,9 +266,7 @@ class _ServerState:
         self.enable_parse_batch = enable_parse_batch
         self.enable_autocomplete = enable_autocomplete
         self.required_token = required_token
-        self.transient_failures: dict[str, list[int]] = {
-            k: list(v) for k, v in (transient_failures or {}).items()
-        }
+        self.transient_failures: dict[str, list[int]] = {k: list(v) for k, v in (transient_failures or {}).items()}
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -289,7 +329,10 @@ class _Handler(BaseHTTPRequestHandler):
             if address == "boom":
                 self._send(500, {"error": "internal error", "detail": "test failure"})
                 return
-            self._send(200, {"input": address, "components": KNOWN_PARSES.get(address, [{"tag": "locality", "value": address}])})
+            self._send(
+                200,
+                {"input": address, "components": KNOWN_PARSES.get(address, [{"tag": "locality", "value": address}])},
+            )
         elif url.path == "/v1/reverse":
             qs = parse_qs(url.query)
             try:
@@ -325,18 +368,21 @@ class _Handler(BaseHTTPRequestHandler):
         elif url.path == "/v1/batch":
             addresses = body["addresses"]
             if len(addresses) > self._state.batch_max:
-                self._send(413, {"error": f"batch too large: {len(addresses)} > {self._state.batch_max}", "detail": None})
+                self._send(
+                    413, {"error": f"batch too large: {len(addresses)} > {self._state.batch_max}", "detail": None}
+                )
                 return
-            results = [
-                {"input": a, "error": "row failed"} if a == "boom" else geocode_result(a) for a in addresses
-            ]
+            results = [{"input": a, "error": "row failed"} if a == "boom" else geocode_result(a) for a in addresses]
             self._send(200, {"results": results})
         elif url.path == "/v1/parse":
             address = body.get("address", "")
             if address == "boom":
                 self._send(500, {"error": "internal error", "detail": "test failure"})
                 return
-            self._send(200, {"input": address, "components": KNOWN_PARSES.get(address, [{"tag": "locality", "value": address}])})
+            self._send(
+                200,
+                {"input": address, "components": KNOWN_PARSES.get(address, [{"tag": "locality", "value": address}])},
+            )
         elif url.path == "/v1/parse/batch":
             if not self._state.enable_parse_batch:
                 self._send(404, {"error": "not found"})

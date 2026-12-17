@@ -123,7 +123,11 @@ def resolve_auth_credentials(
                     # Basic auth with empty username and non-empty password acts as a token.
                     password = cmap.get("password")
                     username = cmap.get("username")
-                    if isinstance(password, str) and password.strip() and not (isinstance(username, str) and username.strip()):
+                    if (
+                        isinstance(password, str)
+                        and password.strip()
+                        and not (isinstance(username, str) and username.strip())
+                    ):
                         return password.strip(), extra_headers
         except Exception as exc:
             # Never crash when QgsAuthManager is uninitialized (e.g. headless mode).

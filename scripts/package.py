@@ -34,6 +34,7 @@ REQUIRED_METADATA_KEYS = (
     "homepage",
     "icon",
 )
+DEPRECATED_METADATA_KEYS = ("supportsQt6",)
 
 
 def _should_exclude(path: pathlib.Path, plugin_root: pathlib.Path) -> bool:
@@ -95,6 +96,9 @@ def validate_zip(archive_path: pathlib.Path) -> list[str]:
                 for key in REQUIRED_METADATA_KEYS:
                     if not general.get(key, "").strip():
                         errors.append(f"metadata.txt missing required key: {key}")
+                for key in DEPRECATED_METADATA_KEYS:
+                    if key in general:
+                        errors.append(f"metadata.txt contains deprecated key: {key}")
 
     return errors
 

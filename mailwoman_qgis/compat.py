@@ -27,7 +27,7 @@ from qgis.PyQt.QtWidgets import QLineEdit
 try:
     from qgis.PyQt.QtGui import QAction  # Qt6 / PyQt6
 except ImportError:  # pragma: no cover - Qt5 / PyQt5
-    from qgis.PyQt.QtWidgets import QAction  # type: ignore[assignment]
+    from qgis.PyQt.QtWidgets import QAction
 
 
 def _enum_member(container: Any, scoped_attr: str, member: str, fallback: Any) -> Any:

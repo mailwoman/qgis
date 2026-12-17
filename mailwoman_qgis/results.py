@@ -8,8 +8,9 @@ row dictionaries using the functions below.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Mapping
+from typing import Any
 
 #: Attribution required when a coordinate originates from OpenStreetMap data.
 OPENSTREETMAP_CREDIT = "© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright"
@@ -52,8 +53,12 @@ GEOCODE_FIELDS: tuple[FieldSpec, ...] = (
     FieldSpec("mw_region", "string", "Region"),
     FieldSpec("mw_postcode", "string", "Postcode"),
     FieldSpec("mw_country", "string", "Country code"),
-    FieldSpec("mw_resolution_tier", "string", "Resolution tier (address_point, interpolated, street, postcode, admin, etc.)"),
-    FieldSpec("mw_epistemic_status", "string", "Epistemic status of the coordinate (e.g. designated, observed, unresolved)"),
+    FieldSpec(
+        "mw_resolution_tier", "string", "Resolution tier (address_point, interpolated, street, postcode, admin, etc.)"
+    ),
+    FieldSpec(
+        "mw_epistemic_status", "string", "Epistemic status of the coordinate (e.g. designated, observed, unresolved)"
+    ),
     FieldSpec("mw_uncertainty_m", "double", "Uncertainty radius in metres, when reported"),
     FieldSpec("mw_source", "string", "Register row that supplied the coordinate"),
     FieldSpec("mw_release", "string", "Data release identifier for the coordinate source"),
@@ -81,12 +86,11 @@ PARSE_TAGS: tuple[str, ...] = (
 )
 
 #: Output columns added by ``ParseAlgorithm``.
-PARSE_FIELDS: tuple[FieldSpec, ...] = (
-    tuple(FieldSpec(f"mw_{tag}", "string", f"Parsed {tag.replace('_', ' ')}") for tag in PARSE_TAGS)
-    + (
-        FieldSpec("mw_other", "string", "Additional parsed components as tag=value; ..."),
-        FieldSpec("mw_error", "string", "Error message for this row, if any"),
-    )
+PARSE_FIELDS: tuple[FieldSpec, ...] = tuple(
+    FieldSpec(f"mw_{tag}", "string", f"Parsed {tag.replace('_', ' ')}") for tag in PARSE_TAGS
+) + (
+    FieldSpec("mw_other", "string", "Additional parsed components as tag=value; ..."),
+    FieldSpec("mw_error", "string", "Error message for this row, if any"),
 )
 
 #: Output columns added by ``ReverseGeocodeAlgorithm``.

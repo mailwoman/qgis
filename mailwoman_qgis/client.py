@@ -13,13 +13,14 @@ import ssl
 import threading
 import time
 import urllib.parse
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Callable, Iterable, Iterator, Mapping, Sequence
+from typing import Any
 
 try:
-    import urllib3  # type: ignore[import-not-found]
+    import urllib3
 except ImportError:  # pragma: no cover - stdlib fallback handles environments without urllib3
-    urllib3 = None  # type: ignore[assignment]
+    urllib3 = None
 
 #: Default server endpoint for local Mailwoman instances.
 DEFAULT_ENDPOINT = "http://127.0.0.1:7788"
@@ -565,8 +566,14 @@ class MailwomanClient:
         if not isinstance(results, list) or len(results) != len(queries):
             raise MailwomanError(f"POST {endpoint} returned a different number of rows than it was sent")
         rows: list[BatchRow] = []
-        for query, item in zip(queries, results):
-            if isinstance(item, dict) and "error" in item and item.get("error") is not None and "lat" not in item and "components" not in item:
+        for query, item in zip(queries, results, strict=True):
+            if (
+                isinstance(item, dict)
+                and "error" in item
+                and item.get("error") is not None
+                and "lat" not in item
+                and "components" not in item
+            ):
                 rows.append(BatchRow(input=query, result=None, error=str(item.get("error"))))
             elif isinstance(item, dict):
                 rows.append(BatchRow(input=query, result=item, error=None))
