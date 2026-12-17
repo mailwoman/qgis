@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from qgis.core import QgsApplication, QgsAuthMethodConfig, QgsSettings
@@ -16,6 +17,7 @@ from .client import (
     MailwomanClient,
 )
 
+_LOG = logging.getLogger(__name__)
 _PREFIX = "mailwoman/"
 MAX_CONCURRENCY = 8
 
@@ -123,9 +125,9 @@ def resolve_auth_credentials(
                     username = cmap.get("username")
                     if isinstance(password, str) and password.strip() and not (isinstance(username, str) and username.strip()):
                         return password.strip(), extra_headers
-        except Exception:
+        except Exception as exc:
             # Never crash when QgsAuthManager is uninitialized (e.g. headless mode).
-            pass
+            _LOG.debug("Skipping QgsAuthManager lookup for %s: %s", cfg_id, exc)
 
     return (token_override or None), extra_headers
 

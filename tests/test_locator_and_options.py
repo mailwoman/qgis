@@ -27,7 +27,7 @@ class TestLocatorAndOptionsMetadata(unittest.TestCase):
         parser = configparser.ConfigParser()
         parser.read(meta_path, encoding="utf-8")
         general = parser["general"]
-        self.assertEqual(general["version"], "1.0.1")
+        self.assertEqual(general["version"], "1.0.2")
         self.assertEqual(general["qgisMinimumVersion"], "3.34")
         self.assertEqual(general["qgisMaximumVersion"], "4.99")
         self.assertNotIn("supportsQt6", general)

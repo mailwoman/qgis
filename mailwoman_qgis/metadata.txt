@@ -3,7 +3,7 @@ name=Mailwoman
 qgisMinimumVersion=3.34
 qgisMaximumVersion=4.99
 description=Geocode, parse, and reverse-geocode address layers with a Mailwoman API server.
-version=1.0.1
+version=1.0.2
 author=Teffen Ellis, Sister Software
 email=hello@sister.software
 about=Pure HTTP client plugin connecting QGIS to any Mailwoman API server (https://mailwoman.post or local mailwoman serve). Adds three streaming, concurrent Processing algorithms under Mailwoman > Addresses ("Geocode addresses", "Parse addresses into components", and "Reverse geocode points"), a Ctrl+K Locator filter ("mw" prefix) that pans/zooms and pins results, and a Settings > Options > Mailwoman configuration panel with QgsAuthManager integration and asynchronous connection testing. Licensed under GPL-2.0-or-later; contains zero Mailwoman engine code.
@@ -16,5 +16,6 @@ category=Vector
 experimental=False
 deprecated=False
 hasProcessingProvider=yes
-changelog=1.0.1 Replace plugin icon with the official Mailwoman seal, remove deprecated supportsQt6 metadata flag (QGIS 4 compatibility is signaled by qgisMaximumVersion=4.99), and update contact email to hello@sister.software.
+changelog=1.0.2 Log caught cleanup and QgsAuthManager exceptions at debug level instead of silent pass (clears Bandit B110).
+    1.0.1 Replace plugin icon with the official Mailwoman seal, remove deprecated supportsQt6 metadata flag (QGIS 4 compatibility is signaled by qgisMaximumVersion=4.99), and update contact email to hello@sister.software.
     1.0.0 Clean-slate GPL-2.0-or-later redesign: persistent keep-alive HTTP client with Bearer auth and retries, bounded streaming concurrent Processing algorithms (Geocode, Parse, Reverse Geocode) with expression inputs and automatic CRS transforms, Ctrl+K Locator filter with pin markers, Settings > Options panel with QgsAuthManager and async QgsTask health check, and full Qt5/Qt6 compatibility (QGIS 3.34 through 4.x).

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import logging
 import time
 from typing import Any
 
@@ -71,6 +72,9 @@ def _format_geocode_label(result: dict[str, Any], fallback_query: str) -> str:
     return ", ".join(parts) if parts else fallback_query
 
 
+_LOG = logging.getLogger(__name__)
+
+
 class _MarkerState:
     """Shared pin holder so cloned locator filters reuse and clean up one canvas marker."""
 
@@ -84,8 +88,8 @@ class _MarkerState:
                 scene = self.canvas.scene()
                 if scene is not None:
                     scene.removeItem(self.marker)
-            except Exception:
-                pass
+            except Exception as exc:
+                _LOG.debug("Ignoring canvas marker cleanup error: %s", exc)
         self.marker = None
         self.canvas = None
 
