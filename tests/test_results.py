@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import unittest
 
-from mailwoman_qgis.results import (
+from mailwoman.results import (
     GEOCODE_FIELDS,
     OPENSTREETMAP_CREDIT,
     PARSE_FIELDS,

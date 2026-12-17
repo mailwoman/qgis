@@ -7,7 +7,7 @@ import threading
 import time
 import unittest
 
-from mailwoman_qgis.streaming import BoundedLRUCache, ProgressThrottler, iter_chunks, stream_batches
+from mailwoman.streaming import BoundedLRUCache, ProgressThrottler, iter_chunks, stream_batches
 
 
 class TestStreamingPipeline(unittest.TestCase):

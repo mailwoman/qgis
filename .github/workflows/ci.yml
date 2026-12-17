@@ -25,7 +25,7 @@ jobs:
       - name: Mypy strict typecheck
         run: uv run mypy
       - name: Bandit security scan
-        run: uv run bandit -c pyproject.toml -r mailwoman_qgis
+        run: uv run bandit -c pyproject.toml -r mailwoman
       - name: Validate QGIS plugin archive
         run: uv run python scripts/package.py --check
 
@@ -49,8 +49,8 @@ jobs:
         if: matrix.python-version == '3.12'
         uses: actions/upload-artifact@v4
         with:
-          name: mailwoman_qgis.zip
-          path: dist/mailwoman_qgis.zip
+          name: mailwoman.zip
+          path: dist/mailwoman.zip
 
   qgis-headless:
     name: Headless QGIS (${{ matrix.label }})

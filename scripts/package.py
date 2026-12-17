@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Build and validate ``mailwoman_qgis.zip`` for the QGIS Plugins Repository."""
+"""Build and validate ``mailwoman.zip`` for the QGIS Plugins Repository."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import pathlib
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-PLUGIN_DIR_NAME = "mailwoman_qgis"
+PLUGIN_DIR_NAME = "mailwoman"
 PLUGIN = ROOT / PLUGIN_DIR_NAME
 DEFAULT_OUT = ROOT / "dist" / f"{PLUGIN_DIR_NAME}.zip"
 

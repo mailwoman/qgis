@@ -23,11 +23,11 @@ class TestLocatorAndOptionsMetadata(unittest.TestCase):
         import configparser
         import pathlib
 
-        meta_path = pathlib.Path(__file__).resolve().parent.parent / "mailwoman_qgis" / "metadata.txt"
+        meta_path = pathlib.Path(__file__).resolve().parent.parent / "mailwoman" / "metadata.txt"
         parser = configparser.ConfigParser()
         parser.read(meta_path, encoding="utf-8")
         general = parser["general"]
-        self.assertEqual(general["version"], "1.0.2")
+        self.assertEqual(general["version"], "1.0.3")
         self.assertEqual(general["qgisMinimumVersion"], "3.34")
         self.assertEqual(general["qgisMaximumVersion"], "4.99")
         self.assertNotIn("supportsQt6", general)
@@ -40,15 +40,15 @@ class TestLocatorAndOptionsMetadata(unittest.TestCase):
     def test_icon_svg_exists_and_is_valid_svg(self) -> None:
         import pathlib
 
-        icon_path = pathlib.Path(__file__).resolve().parent.parent / "mailwoman_qgis" / "icon.svg"
+        icon_path = pathlib.Path(__file__).resolve().parent.parent / "mailwoman" / "icon.svg"
         text = icon_path.read_text(encoding="utf-8")
         self.assertIn("<svg", text)
         self.assertIn("</svg>", text)
 
     @unittest.skipUnless(HAS_QGIS, "PyQGIS not installed in this Python environment")
     def test_options_health_summary_and_locator_label_helpers(self) -> None:
-        locator = importlib.import_module("mailwoman_qgis.locator")
-        options = importlib.import_module("mailwoman_qgis.options")
+        locator = importlib.import_module("mailwoman.locator")
+        options = importlib.import_module("mailwoman.options")
 
         summary = options.format_health_summary(
             "https://api.mailwoman.post",

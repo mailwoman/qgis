@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 
-from mailwoman_qgis.client import (
+from mailwoman.client import (
     MailwomanClient,
     MailwomanError,
     StdlibKeepAliveTransport,
@@ -150,7 +150,7 @@ class TestClientKeepAliveAndAuth(unittest.TestCase):
 class TestPackaging(unittest.TestCase):
     def test_package_zip_is_valid_qgis_archive(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            out = pathlib.Path(tmp) / "mailwoman_qgis.zip"
+            out = pathlib.Path(tmp) / "mailwoman.zip"
             built = build_zip(out)
             self.assertEqual(built, out)
             errors = validate_zip(built)

@@ -25,7 +25,7 @@ Type `mw <query>` in the QGIS Locator bar for debounced, cancellable search agai
 
 ## Installation
 
-1. Build or download `mailwoman_qgis.zip` (`python3 scripts/package.py --check`).
+1. Build or download `mailwoman.zip` (`python3 scripts/package.py --check`).
 2. In QGIS: **Plugins > Manage and Install Plugins > Install from ZIP**.
 3. Open **Settings > Options > Mailwoman** to configure your server URL and click **Test Connection**.
 

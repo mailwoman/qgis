@@ -60,7 +60,7 @@ class TestQgisHeadless(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-        from mailwoman_qgis.provider import MailwomanProvider
+        from mailwoman.provider import MailwomanProvider
 
         cls.qgs = QgsApplication([], False)
         cls.qgs.initQgis()
@@ -118,7 +118,7 @@ class TestQgisHeadless(unittest.TestCase):
         self.assertFalse(prov.icon().isNull())
 
     def test_geocode_single_column_and_attributes(self) -> None:
-        from mailwoman_qgis.results import OPENSTREETMAP_CREDIT
+        from mailwoman.results import OPENSTREETMAP_CREDIT
 
         rows = [
             (0, "233 S Wacker Dr, Chicago, IL 60606"),
@@ -273,8 +273,8 @@ class TestQgisHeadless(unittest.TestCase):
         self.assertEqual(by_id[3]["mw_error"], "Empty geometry")
 
     def test_locator_filter_search_fallback_and_trigger_crs_transform(self) -> None:
-        from mailwoman_qgis.compat import locator_result_user_data
-        from mailwoman_qgis.locator import MailwomanLocatorFilter
+        from mailwoman.compat import locator_result_user_data
+        from mailwoman.locator import MailwomanLocatorFilter
         from qgis.gui import QgsMapCanvas
 
         canvas = QgsMapCanvas()
@@ -331,9 +331,9 @@ class TestQgisHeadless(unittest.TestCase):
         self.assertFalse(ok)
 
     def test_options_page_and_async_health_check_task(self) -> None:
-        from mailwoman_qgis import settings
-        from mailwoman_qgis.client import HOSTED_DEMO_ENDPOINT
-        from mailwoman_qgis.options import HealthCheckTask, MailwomanOptionsFactory
+        from mailwoman import settings
+        from mailwoman.client import HOSTED_DEMO_ENDPOINT
+        from mailwoman.options import HealthCheckTask, MailwomanOptionsFactory
 
         factory = MailwomanOptionsFactory()
         self.assertFalse(factory.icon().isNull())

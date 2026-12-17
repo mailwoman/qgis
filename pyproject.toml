@@ -1,6 +1,6 @@
 [project]
 name = "mailwoman-qgis"
-version = "1.0.2"
+version = "1.0.3"
 description = "QGIS plugin for geocoding, parsing, and reverse-geocoding address layers with a Mailwoman API server."
 readme = "README.md"
 license = { text = "GPL-2.0-or-later" }
@@ -19,7 +19,7 @@ dev = [
 [tool.ruff]
 line-length = 120
 target-version = "py310"
-src = ["mailwoman_qgis", "scripts", "tests"]
+src = ["mailwoman", "scripts", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
@@ -30,7 +30,7 @@ docstring-code-format = true
 
 [tool.mypy]
 python_version = "3.10"
-files = ["mailwoman_qgis", "scripts"]
+files = ["mailwoman", "scripts"]
 strict = true
 # QGIS C++/SIP base classes (QgsTask, QgsProcessingAlgorithm, QgsLocatorFilter, etc.) are
 # unavailable outside a QGIS runtime, so their imports resolve to Any during standalone checks.
@@ -44,7 +44,7 @@ module = ["qgis.*", "urllib3"]
 ignore_missing_imports = true
 
 [tool.bandit]
-targets = ["mailwoman_qgis"]
+targets = ["mailwoman"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
