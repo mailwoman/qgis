@@ -14,7 +14,7 @@ npm install -g mailwoman
 
 *(If you already have `npx` on your machine, the plugin can also run via `npx --yes mailwoman` automatically.)*
 
-2. Install **Mailwoman Address Geocoder** from the QGIS Plugins Repository (`https://plugins.qgis.org/plugins/mailwoman/`) or via **Plugins > Manage and Install Plugins > Install from ZIP** using a release archive (`mailwoman-2.0.0.zip`).
+2. Install **Mailwoman Address Geocoder** from the QGIS Plugins Repository (`https://plugins.qgis.org/plugins/mailwoman/`) or via **Plugins > Manage and Install Plugins > Install from ZIP** using a release archive (`mailwoman-2.0.1.zip`).
 3. Click the **Mailwoman** seal icon on the toolbar to open the **Search & Inspect** panel. In default **Local server (managed by QGIS)** mode, QGIS automatically starts `mailwoman serve --host 127.0.0.1 --port 9895 --cpus 1` in the background (or adopts an already-running server on port `9895`) and stops QGIS-started servers cleanly when QGIS exits.
 4. Click **Install Candidate Data** in the panel (or in **Settings > Options > Mailwoman**) to download gazetteer data for forward and reverse geocoding. Address parsing and formatting work immediately with zero data packs.
 
@@ -28,16 +28,18 @@ npm install -g mailwoman
 
 ### Interactive Tools (Toolbar & `Plugins > Mailwoman`)
 
-- **Search & Inspect Panel** (Mailwoman seal icon) — Compact live server status strip, async Geocode & Parse, map-center bias, `functional`/`legal` profile and placement preference (`auto`, `rooftop`, `entrance`, `parcel`, `access`), **Zoom & Pin**, scratch `Mailwoman Pins` layer export, **Copy Coordinates**, and **Copy Formatted** (`POST /v1/format`).
+- **Search & Inspect Panel** (Mailwoman seal icon) — Compact live server status strip, async Geocode & Parse, map-center bias, `functional`/`legal` profile and placement preference (`auto`, `rooftop`, `entrance`, `parcel`, `access`), **Zoom & Pin**, scratch `Mailwoman Pins` layer export, **Copy Coordinates**, and **Copy Formatted** (`POST /format`).
 - **Reverse Geocode on Map Click** (distinct crosshair-pin icon) — Click any location on the map canvas to transform the point to WGS 84 (`EPSG:4326`) and inspect its full administrative hierarchy in the dock panel.
-- **Locator Bar (`Ctrl+K`)** — Type `mw <query>` for debounced, cancellable search against `/v1/autocomplete` (falling back to `/v1/geocode`).
+- **Locator Bar (`Ctrl+K`)** — Type `mw <query>` for debounced, cancellable search against `/v1/autocomplete` (falling back to `/geocode`).
 
 ### Processing Toolbox (`Mailwoman > Addresses`)
 
-- **Geocode addresses (`mailwoman:geocode`)** — Evaluates a field or QGIS expression, streams features in bounded chunks with concurrent keep-alive `POST /v1/batch` requests, and outputs WGS 84 (`EPSG:4326`) points with parsed components, tier, epistemic status, source, credit, and optional provenance & QA columns.
+- **Geocode addresses (`mailwoman:geocode`)** — Evaluates a field or QGIS expression, streams features in bounded chunks with concurrent keep-alive `POST /batch` requests, and outputs WGS 84 (`EPSG:4326`) points with parsed components, tier, epistemic status, source, credit, and optional provenance & QA columns.
 - **Parse addresses into components (`mailwoman:parse`)** — Splits address fields or expressions into structured `mw_*` columns while preserving geometry and CRS. Works without data packs.
-- **Reverse geocode points (`mailwoman:reverse`)** — Transforms points from any projected or geographic CRS to `EPSG:4326`, queries `GET /v1/reverse` with optional `layers` and `limit` filters, and appends enriched hierarchy columns.
-- **Format and canonicalize addresses (`mailwoman:format`)** — Renders component columns into country-formatted postal addresses (`mw_formatted`) and deduplication keys (`mw_canonical_key`) via `POST /v1/format`. Works without data packs.
+- **Reverse geocode points (`mailwoman:reverse`)** — Transforms points from any projected or geographic CRS to `EPSG:4326`, queries `GET /reverse` with optional `layers` and `limit` filters, and appends enriched hierarchy columns.
+- **Format and canonicalize addresses (`mailwoman:format`)** — Renders component columns into country-formatted postal addresses (`mw_formatted`) and deduplication keys (`mw_canonical_key`) via `POST /format`. Works without data packs.
+
+*(The HTTP client targets Mailwoman's unprefixed native routes by default and automatically falls back to `/v1/*` on Mailwoman v12.x servers. Mailwoman's unified server on port `9895` also exposes OGC API Features and DGGS directly to QGIS's built-in WFS / OGC API Features data source.)*
 
 ## Development & Testing
 

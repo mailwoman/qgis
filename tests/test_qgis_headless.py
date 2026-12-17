@@ -185,7 +185,7 @@ class TestQgisHeadless(unittest.TestCase):
                     "OUTPUT": "TEMPORARY_OUTPUT",
                 },
             )
-            batch_reqs = [r for r in server.requests if r[1] == "/v1/batch"]
+            batch_reqs = [r for r in server.requests if r[1] == "/batch"]
 
         self.assertEqual(len(batch_reqs), 1)
         self.assertEqual(layer.crs().authid(), "EPSG:4326")
@@ -402,7 +402,7 @@ class TestQgisHeadless(unittest.TestCase):
             filt.clear_marker()
             self.assertIsNone(filt._marker_state.marker)
 
-        # Fallback to /v1/geocode when autocomplete is 404.
+        # Fallback to /geocode when autocomplete is 404.
         with FakeServer(enable_autocomplete=False) as server:
             filt = MailwomanLocatorFilter(iface, endpoint_override=server.url, debounce_ms=0)
             fetched = []
@@ -604,7 +604,7 @@ class TestQgisHeadless(unittest.TestCase):
                 feedback=_CountingFeedback(),
             )
             elapsed = time.perf_counter() - t0
-            batch_reqs = len([r for r in server.requests if r[1] == "/v1/batch"])
+            batch_reqs = len([r for r in server.requests if r[1] == "/batch"])
             conns = server.connections_opened
 
         out_count = out.featureCount()

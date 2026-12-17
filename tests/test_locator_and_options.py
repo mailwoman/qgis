@@ -28,7 +28,7 @@ class TestLocatorAndOptionsMetadata(unittest.TestCase):
         parser.read(meta_path, encoding="utf-8")
         general = parser["general"]
         self.assertEqual(general["name"], "Mailwoman Address Geocoder")
-        self.assertEqual(general["version"], "2.0.0")
+        self.assertEqual(general["version"], "2.0.1")
         self.assertEqual(general["qgisMinimumVersion"], "3.34")
         self.assertEqual(general["qgisMaximumVersion"], "4.99")
         self.assertNotIn("supportsQt6", general)
@@ -56,10 +56,10 @@ class TestLocatorAndOptionsMetadata(unittest.TestCase):
         options = importlib.import_module("mailwoman.options")
 
         summary = options.format_health_summary(
-            "http://127.0.0.1:3000",
+            "http://127.0.0.1:9895",
             {"status": "ok", "model": {"name": "mw-v12", "version": "12.7.0"}},
         )
-        self.assertIn("http://127.0.0.1:3000", summary)
+        self.assertIn("http://127.0.0.1:9895", summary)
         self.assertIn("mw-v12 12.7.0", summary)
 
         label = locator._format_geocode_label(

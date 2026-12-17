@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Interactive map canvas tool: click any point to reverse-geocode via ``GET /v1/reverse``."""
+"""Interactive map canvas tool: click any point to reverse-geocode via ``GET /reverse``."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ def transform_point_to_wgs84(point: QgsPointXY, source_crs: QgsCoordinateReferen
 
 
 class ReversePointTask(QgsTask):
-    """Background ``QgsTask`` calling ``GET /v1/reverse`` without blocking the UI thread."""
+    """Background ``QgsTask`` calling ``GET /reverse`` without blocking the UI thread."""
 
     def __init__(
         self,

@@ -54,7 +54,7 @@ class ReverseGeocodeAlgorithm(MailwomanAlgorithm):
             "(mw_wof_id, mw_place_name, mw_placetype, mw_neighbourhood, mw_locality, mw_county, "
             "mw_region, mw_country, mw_containment, mw_distance_km, mw_error).\n\n"
             "Automatically transforms points from any projected or geographic CRS into WGS 84 "
-            "(EPSG:4326) before querying GET /v1/reverse, while preserving the output layer's "
+            "(EPSG:4326) before querying GET /reverse, while preserving the output layer's "
             "original geometry and CRS."
         )
 

@@ -81,7 +81,7 @@ _DOT_COLOR: dict[str, str] = {
 
 
 def _extract_component_rows(payload: Mapping[str, Any]) -> list[tuple[str, str]]:
-    """Return ordered ``(tag, value)`` pairs from a ``/v1/geocode`` or ``/v1/parse`` payload."""
+    """Return ordered ``(tag, value)`` pairs from a ``/geocode`` or ``/parse`` payload."""
     rows: list[tuple[str, str]] = []
     components = payload.get("components")
     if isinstance(components, list):
@@ -202,7 +202,7 @@ def append_reverse_pin(
 
 
 class _SingleInspectTask(QgsTask):
-    """Background task executing ``POST /v1/geocode`` or ``POST /v1/parse``."""
+    """Background task executing ``POST /geocode`` or ``POST /parse``."""
 
     def __init__(
         self,
@@ -257,7 +257,7 @@ class _SingleInspectTask(QgsTask):
 
 
 class _FormatCopyTask(QgsTask):
-    """Background task executing ``POST /v1/format`` for the Copy Formatted button."""
+    """Background task executing ``POST /format`` for the Copy Formatted button."""
 
     def __init__(
         self,

@@ -37,8 +37,8 @@ class ParseAlgorithm(MailwomanAlgorithm):
             "Parses addresses evaluated from a field or QGIS expression into labelled component "
             "columns (mw_house_number, mw_street, mw_unit, mw_locality, mw_region, mw_postcode, "
             "mw_country, and more) while preserving each input feature's geometry and CRS.\n\n"
-            "Uses POST /v1/parse/batch in bounded concurrent streaming windows, automatically "
-            "falling back to POST /v1/parse on older servers. Works without geocoding data packs."
+            "Uses POST /parse/batch in bounded concurrent streaming windows, automatically "
+            "falling back to POST /parse on older servers. Works without geocoding data packs."
         )
 
     def createInstance(self) -> ParseAlgorithm:

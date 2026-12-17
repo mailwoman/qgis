@@ -258,7 +258,7 @@ def geocode_attributes(
 
 
 def parse_attributes(response: Mapping[str, Any] | None, error: str | None = None) -> dict[str, Any]:
-    """Map one ``/v1/parse`` or ``/v1/parse/batch`` item onto ``PARSE_FIELDS``."""
+    """Map one ``/parse`` or ``/parse/batch`` item onto ``PARSE_FIELDS``."""
     row: dict[str, Any] = {spec.name: None for spec in PARSE_FIELDS}
     if error is not None or response is None:
         row["mw_error"] = error or "No result"
@@ -300,7 +300,7 @@ def parse_attributes(response: Mapping[str, Any] | None, error: str | None = Non
 
 
 def reverse_attributes(response: Mapping[str, Any] | None, error: str | None = None) -> dict[str, Any]:
-    """Map one ``/v1/reverse`` answer onto ``REVERSE_FIELDS``."""
+    """Map one ``/reverse`` answer onto ``REVERSE_FIELDS``."""
     row: dict[str, Any] = {spec.name: None for spec in REVERSE_FIELDS}
     if error is not None or response is None:
         row["mw_error"] = error or "No result"
@@ -363,7 +363,7 @@ def reverse_attributes(response: Mapping[str, Any] | None, error: str | None = N
 
 
 def format_attributes(response: Mapping[str, Any] | None, error: str | None = None) -> dict[str, Any]:
-    """Map one ``POST /v1/format`` answer onto ``FORMAT_FIELDS``."""
+    """Map one ``POST /format`` answer onto ``FORMAT_FIELDS``."""
     row: dict[str, Any] = {spec.name: None for spec in FORMAT_FIELDS}
     if error is not None or response is None:
         row["mw_error"] = error or "No result"

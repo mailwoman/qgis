@@ -29,7 +29,7 @@ class TestClientKeepAliveAndAuth(unittest.TestCase):
 
     def test_defaults_and_user_agent(self) -> None:
         self.assertEqual(DEFAULT_ENDPOINT, "http://127.0.0.1:9895")
-        self.assertEqual(USER_AGENT, "mailwoman-qgis/2.0.0")
+        self.assertEqual(USER_AGENT, "mailwoman-qgis/2.0.1")
 
     def test_stdlib_transport_reuses_keep_alive_connection(self) -> None:
         with FakeServer() as server:
@@ -77,41 +77,41 @@ class TestClientKeepAliveAndAuth(unittest.TestCase):
                 self.assertEqual(authed.health()["status"], "ok")
                 geo = authed.geocode("12 Queen Street, Auckland")
                 self.assertEqual(geo["countryCode"], "NZ")
-            auth_headers = [r[3].get("authorization") for r in server.requests if r[1] == "/v1/geocode"]
+            auth_headers = [r[3].get("authorization") for r in server.requests if r[1] == "/geocode"]
             self.assertEqual(auth_headers, ["Bearer secret-mw-token"])
 
     def test_retries_on_502_503_504_then_succeeds(self) -> None:
-        with FakeServer(transient_failures={"/v1/geocode": [502, 503, 504]}) as server:
+        with FakeServer(transient_failures={"/geocode": [502, 503, 504]}) as server:
             with MailwomanClient(server.url, max_retries=3, retry_backoff_s=0.0) as client:
                 res = client.geocode("12 Queen Street, Auckland")
                 self.assertEqual(res["countryCode"], "NZ")
-            geocode_reqs = [r for r in server.requests if r[1] == "/v1/geocode"]
+            geocode_reqs = [r for r in server.requests if r[1] == "/geocode"]
             self.assertEqual(len(geocode_reqs), 4)
 
     def test_retries_transient_429_but_not_daily_quota(self) -> None:
         with FakeServer(
             transient_failures={
-                "/v1/geocode": [(429, {"error": "osm rate limit exceeded"}, {"Retry-After": "0"})],
+                "/geocode": [(429, {"error": "osm rate limit exceeded"}, {"Retry-After": "0"})],
             }
         ) as server:
             with MailwomanClient(server.url, max_retries=2, retry_backoff_s=0.0) as client:
                 res = client.geocode("12 Queen Street, Auckland")
                 self.assertEqual(res["countryCode"], "NZ")
-            self.assertEqual(len([r for r in server.requests if r[1] == "/v1/geocode"]), 2)
+            self.assertEqual(len([r for r in server.requests if r[1] == "/geocode"]), 2)
 
         with FakeServer(
             transient_failures={
-                "/v1/geocode": [(429, {"error": "osm daily quota exceeded"}, {"Retry-After": "0"})],
+                "/geocode": [(429, {"error": "osm daily quota exceeded"}, {"Retry-After": "0"})],
             }
         ) as server:
             with MailwomanClient(server.url, max_retries=2, retry_backoff_s=0.0) as client:
                 with self.assertRaises(MailwomanError) as ctx:
                     client.geocode("12 Queen Street, Auckland")
                 self.assertEqual(ctx.exception.status, 429)
-            self.assertEqual(len([r for r in server.requests if r[1] == "/v1/geocode"]), 1)
+            self.assertEqual(len([r for r in server.requests if r[1] == "/geocode"]), 1)
 
     def test_retries_exhausted_raises_error(self) -> None:
-        with FakeServer(transient_failures={"/v1/geocode": [503, 503, 503]}) as server:
+        with FakeServer(transient_failures={"/geocode": [503, 503, 503]}) as server:
             with MailwomanClient(server.url, max_retries=1, retry_backoff_s=0.0) as client:
                 with self.assertRaises(MailwomanError) as ctx:
                     client.geocode("12 Queen Street, Auckland")
@@ -126,7 +126,7 @@ class TestClientKeepAliveAndAuth(unittest.TestCase):
             self.assertEqual(rows[0].result["components"][0]["value"], "1")
             self.assertIsNone(rows[1].result)
             self.assertEqual(rows[1].error, "parse row failed")
-            batch_reqs = [r for r in server.requests if r[1] == "/v1/parse/batch"]
+            batch_reqs = [r for r in server.requests if r[1] == "/parse/batch"]
             self.assertEqual(len(batch_reqs), 1)
             self.assertEqual(batch_reqs[0][2]["input_mode"], "typed")
             self.assertNotIn("country", batch_reqs[0][2])
@@ -140,10 +140,23 @@ class TestClientKeepAliveAndAuth(unittest.TestCase):
             self.assertEqual(first[0].result["components"][0]["tag"], "house_number")
             self.assertIn("internal error", first[1].error or "")
             self.assertIsNone(second[0].error)
-            batch_probes = [r for r in server.requests if r[1] == "/v1/parse/batch"]
-            single_parses = [r for r in server.requests if r[0] == "POST" and r[1] == "/v1/parse"]
-            self.assertEqual(len(batch_probes), 1)
+            batch_probes = [r for r in server.requests if r[1] in ("/parse/batch", "/v1/parse/batch")]
+            single_parses = [r for r in server.requests if r[0] == "POST" and r[1] == "/parse"]
+            self.assertEqual(len(batch_probes), 2)  # initial /parse/batch + /v1/parse/batch probe, then cached
             self.assertEqual(len(single_parses), 3)
+
+    def test_legacy_v1_prefix_fallback_and_caching(self) -> None:
+        with FakeServer(legacy_v1_prefix=True) as server:
+            with MailwomanClient(server.url) as client:
+                geo = client.geocode("233 S Wacker Dr, Chicago, IL 60606")
+                self.assertEqual(geo["locality"], "Chicago")
+                rev = client.reverse(40.7128, -74.0060)
+                self.assertEqual(rev["containment"], "polygon")
+                fmt = client.format_address({"house_number": "233", "street": "S Wacker Dr"}, "US")
+                self.assertIn("233 S Wacker Dr", fmt["formatted"])
+            paths = [r[1] for r in server.requests]
+            # First call probes /geocode -> 404 -> /v1/geocode (cached), subsequent calls go straight to /v1/*.
+            self.assertEqual(paths, ["/geocode", "/v1/geocode", "/v1/reverse", "/v1/format"])
 
     def test_geocode_rich_options_and_batch_isolation(self) -> None:
         with FakeServer() as server:
@@ -157,7 +170,7 @@ class TestClientKeepAliveAndAuth(unittest.TestCase):
                     include_tree=True,
                 )
                 rows = client.geocode_batch(["233 S Wacker Dr, Chicago, IL 60606", "boom", "unknown"])
-            geo_body = [r[2] for r in server.requests if r[1] == "/v1/geocode"][0]
+            geo_body = [r[2] for r in server.requests if r[1] == "/geocode"][0]
             self.assertEqual(geo_body["input_mode"], "formatted")
             self.assertEqual(geo_body["profile"], "legal")
             self.assertEqual(geo_body["position_preference"], "rooftop")

@@ -81,7 +81,7 @@ def format_user_error(error: Exception | str, endpoint: str | None = None) -> st
 
     if "openstreetmap" in lower and "batch" in lower:
         return (
-            "This server excludes OpenStreetMap-sourced rows from /v1/batch. "
+            "This server excludes OpenStreetMap-sourced rows from /batch. "
             "Inspect single addresses in the Mailwoman panel, or install official address-register data packs."
         )
 
