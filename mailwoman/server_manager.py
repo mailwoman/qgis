@@ -352,8 +352,8 @@ class MailwomanServerManager(QObject):
         self._stopping = False
         self._set_state(STATE_STOPPED, "Local server stopped")
 
-    def pull_candidate_data(self) -> bool:
-        """Run ``mailwoman data pull candidate`` asynchronously and restart the managed server when done."""
+    def pull_places_data(self) -> bool:
+        """Run ``mailwoman data pull places`` asynchronously and restart the managed server when done."""
         if self.is_pulling_data:
             return False
         runtime = self.detect_runtime()
@@ -361,7 +361,7 @@ class MailwomanServerManager(QObject):
             self.dataPullStateChanged.emit(False, "Mailwoman CLI not found.")
             return False
 
-        program, args = build_data_pull_command(runtime, "candidate")
+        program, args = build_data_pull_command(runtime, "places")
         env_dict = build_process_env(os.environ, executable=runtime.executable, data_root=settings.data_root())
 
         proc = QProcess(self)
@@ -374,8 +374,8 @@ class MailwomanServerManager(QObject):
         proc.finished.connect(self._on_pull_finished)
 
         self._pull_process = proc
-        self._append_log(f"[mailwoman-qgis] Pulling candidate data: {program} {' '.join(args)}")
-        self.dataPullStateChanged.emit(True, "Downloading candidate gazetteer data…")
+        self._append_log(f"[mailwoman-qgis] Pulling places data: {program} {' '.join(args)}")
+        self.dataPullStateChanged.emit(True, "Downloading places gazetteer data…")
         proc.start(program, args)
         return True
 
@@ -390,7 +390,7 @@ class MailwomanServerManager(QObject):
         self._on_pull_output()
         self._pull_process = None
         if exit_code == 0:
-            self.dataPullStateChanged.emit(False, "Candidate data installed. Restarting local server…")
+            self.dataPullStateChanged.emit(False, "Places data installed. Restarting local server…")
             if self.is_managed_running():
                 self.start(force_restart=True)
             else:

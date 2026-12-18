@@ -37,7 +37,7 @@ def _read_plugin_version() -> str:
                     return version
     except OSError as exc:
         _LOG.debug("Could not read version from metadata.txt: %s", exc)
-    return "2.0.0"
+    return "2.1.0"
 
 
 #: Default port for local ``mailwoman serve`` instances.
@@ -77,10 +77,7 @@ USER_AGENT = f"mailwoman-qgis/{PLUGIN_VERSION}"
 
 # Process-wide capability cache keyed by normalized endpoint URL so short-lived
 # clients (such as QGIS Locator keystrokes) do not repeat 404 probes.
-# ``_API_PREFIX_CAP`` stores ``""`` for Mailwoman v13+ (unprefixed routes) or
-# ``"/v1"`` for older Mailwoman v12.x servers.
 _CAP_LOCK = threading.Lock()
-_API_PREFIX_CAP: dict[str, str] = {}
 _PARSE_BATCH_CAP: dict[str, bool] = {}
 _AUTOCOMPLETE_CAP: dict[str, bool] = {}
 
@@ -89,12 +86,10 @@ def clear_capability_cache(endpoint: str | None = None) -> None:
     """Clear cached endpoint capability probes (all endpoints, or one normalized URL)."""
     with _CAP_LOCK:
         if endpoint is None:
-            _API_PREFIX_CAP.clear()
             _PARSE_BATCH_CAP.clear()
             _AUTOCOMPLETE_CAP.clear()
         else:
             key = endpoint.strip().rstrip("/")
-            _API_PREFIX_CAP.pop(key, None)
             _PARSE_BATCH_CAP.pop(key, None)
             _AUTOCOMPLETE_CAP.pop(key, None)
 
@@ -442,28 +437,6 @@ class MailwomanClient:
             raise MailwomanError(message or f"{method} {path} failed", status, detail)
         return data
 
-    def _request_api(self, method: str, path: str, payload: Any = None) -> Any:
-        """Call a native Mailwoman API route (unprefixed by default, with automatic ``/v1`` fallback for v12.x)."""
-        with _CAP_LOCK:
-            prefix = _API_PREFIX_CAP.get(self.endpoint)
-
-        if prefix is not None:
-            return self._request(method, f"{prefix}{path}", payload)
-
-        try:
-            data = self._request(method, path, payload)
-            with _CAP_LOCK:
-                _API_PREFIX_CAP[self.endpoint] = ""
-            return data
-        except MailwomanError as error:
-            if error.status != 404:
-                raise
-            # Older Mailwoman v12.x servers mount native routes under /v1.
-            data = self._request(method, f"/v1{path}", payload)
-            with _CAP_LOCK:
-                _API_PREFIX_CAP[self.endpoint] = "/v1"
-            return data
-
     # --- Health ---
 
     def health(self) -> dict[str, Any]:
@@ -486,7 +459,7 @@ class MailwomanClient:
             payload["input_mode"] = input_mode
         if debug:
             payload["debug"] = True
-        data = self._request_api("POST", "/parse", payload)
+        data = self._request("POST", "/parse", payload)
         if not isinstance(data, dict):
             raise MailwomanError("POST /parse returned a non-object JSON payload")
         return data
@@ -515,7 +488,7 @@ class MailwomanClient:
             if input_mode and input_mode != "auto":
                 payload["input_mode"] = input_mode
             try:
-                data = self._request_api("POST", "/parse/batch", payload)
+                data = self._request("POST", "/parse/batch", payload)
                 with _CAP_LOCK:
                     _PARSE_BATCH_CAP[self.endpoint] = True
                 return self._unpack_batch_rows(queries, data, endpoint="/parse/batch")
@@ -574,7 +547,7 @@ class MailwomanClient:
             payload["position_preference"] = position_preference
         if profile and profile != "functional":
             payload["profile"] = profile
-        data = self._request_api("POST", "/geocode", payload)
+        data = self._request("POST", "/geocode", payload)
         if not isinstance(data, dict):
             raise MailwomanError("POST /geocode returned a non-object JSON payload")
         return data
@@ -594,7 +567,7 @@ class MailwomanClient:
         payload: dict[str, Any] = {"addresses": list(queries)}
         if input_mode and input_mode != "auto":
             payload["input_mode"] = input_mode
-        data = self._request_api("POST", "/batch", payload)
+        data = self._request("POST", "/batch", payload)
         return self._unpack_batch_rows(queries, data, endpoint="/batch")
 
     def batch_all(
@@ -636,7 +609,7 @@ class MailwomanClient:
         }
         if options:
             payload["options"] = dict(options)
-        data = self._request_api("POST", "/format", payload)
+        data = self._request("POST", "/format", payload)
         if not isinstance(data, dict):
             raise MailwomanError("POST /format returned a non-object JSON payload")
         return data
@@ -660,7 +633,7 @@ class MailwomanClient:
         if limit is not None and int(limit) > 0:
             params["limit"] = str(int(limit))
         query = urllib.parse.urlencode(params)
-        data = self._request_api("GET", f"/reverse?{query}")
+        data = self._request("GET", f"/reverse?{query}")
         if not isinstance(data, dict):
             raise MailwomanError("GET /reverse returned a non-object JSON payload")
         return data

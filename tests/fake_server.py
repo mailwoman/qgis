@@ -310,7 +310,6 @@ class _ServerState:
         batch_max: int = 500,
         enable_parse_batch: bool = True,
         enable_autocomplete: bool = True,
-        legacy_v1_prefix: bool = False,
         required_token: str | None = None,
         transient_failures: dict[str, list[int | tuple[int, dict[str, Any], dict[str, str]]]] | None = None,
     ) -> None:
@@ -320,7 +319,6 @@ class _ServerState:
         self.batch_max = batch_max
         self.enable_parse_batch = enable_parse_batch
         self.enable_autocomplete = enable_autocomplete
-        self.legacy_v1_prefix = legacy_v1_prefix
         self.required_token = required_token
         self.transient_failures: dict[str, list[int | tuple[int, dict[str, Any], dict[str, str]]]] = {
             k: list(v) for k, v in (transient_failures or {}).items()
@@ -378,9 +376,6 @@ class _Handler(BaseHTTPRequestHandler):
         with self._state.lock:
             self._state.requests.append((method, path, payload, hdrs))
 
-    def _native_path(self, route: str) -> str:
-        return f"/v1{route}" if self._state.legacy_v1_prefix else route
-
     def do_GET(self) -> None:  # noqa: N802
         url = urlparse(self.path)
         self._record("GET", url.path, url.query)
@@ -393,7 +388,7 @@ class _Handler(BaseHTTPRequestHandler):
                 {
                     "status": "ok",
                     "uptime_s": 1,
-                    "model": {"name": "mailwoman-test", "version": "2.0.1"},
+                    "model": {"name": "mailwoman-test", "version": "13.0.0"},
                     "data": {
                         "wof_dbs": ["admin-global-priority.db"],
                         "situs_states": ["IL", "NY"],
@@ -401,7 +396,7 @@ class _Handler(BaseHTTPRequestHandler):
                     },
                 },
             )
-        elif url.path == self._native_path("/parse"):
+        elif url.path == "/parse":
             address = parse_qs(url.query).get("address", [""])[0]
             if address == "boom":
                 self._send(500, {"error": "internal error", "detail": "test failure"})
@@ -410,7 +405,7 @@ class _Handler(BaseHTTPRequestHandler):
                 200,
                 {"input": address, "components": KNOWN_PARSES.get(address, [{"tag": "locality", "value": address}])},
             )
-        elif url.path == self._native_path("/reverse"):
+        elif url.path == "/reverse":
             qs = parse_qs(url.query)
             try:
                 lat = float(qs["lat"][0])
@@ -444,9 +439,9 @@ class _Handler(BaseHTTPRequestHandler):
         if not self._check_auth_and_transient(url.path):
             return
 
-        if url.path == self._native_path("/geocode"):
+        if url.path == "/geocode":
             self._send(200, geocode_result(body["address"]))
-        elif url.path == self._native_path("/batch"):
+        elif url.path == "/batch":
             addresses = body["addresses"]
             if len(addresses) > self._state.batch_max:
                 self._send(
@@ -455,7 +450,7 @@ class _Handler(BaseHTTPRequestHandler):
                 return
             results = [{"input": a, "error": "row failed"} if a == "boom" else geocode_result(a) for a in addresses]
             self._send(200, {"results": results})
-        elif url.path == self._native_path("/parse"):
+        elif url.path == "/parse":
             address = body.get("address", "")
             if address == "boom":
                 self._send(500, {"error": "internal error", "detail": "test failure"})
@@ -464,7 +459,7 @@ class _Handler(BaseHTTPRequestHandler):
                 200,
                 {"input": address, "components": KNOWN_PARSES.get(address, [{"tag": "locality", "value": address}])},
             )
-        elif url.path == self._native_path("/parse/batch"):
+        elif url.path == "/parse/batch":
             if not self._state.enable_parse_batch:
                 self._send(404, {"error": "not found"})
                 return
@@ -479,7 +474,7 @@ class _Handler(BaseHTTPRequestHandler):
                 for a in addresses
             ]
             self._send(200, {"results": results})
-        elif url.path == self._native_path("/format"):
+        elif url.path == "/format":
             components = body.get("components")
             country = str(body.get("country") or "").strip()
             if not isinstance(components, dict) or not country:
@@ -499,7 +494,6 @@ class FakeServer:
         batch_max: int = 500,
         enable_parse_batch: bool = True,
         enable_autocomplete: bool = True,
-        legacy_v1_prefix: bool = False,
         required_token: str | None = None,
         transient_failures: dict[str, list[int | tuple[int, dict[str, Any], dict[str, str]]]] | None = None,
     ) -> None:
@@ -507,7 +501,6 @@ class FakeServer:
             batch_max=batch_max,
             enable_parse_batch=enable_parse_batch,
             enable_autocomplete=enable_autocomplete,
-            legacy_v1_prefix=legacy_v1_prefix,
             required_token=required_token,
             transient_failures=transient_failures,
         )

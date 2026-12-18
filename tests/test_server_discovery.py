@@ -75,9 +75,9 @@ class TestServerDiscovery(unittest.TestCase):
             args, ["--yes", "mailwoman", "serve", "--host", "127.0.0.1", "--port", str(DEFAULT_PORT), "--cpus", "1"]
         )
 
-        pull_prog, pull_args = build_data_pull_command(rt, "candidate")
+        pull_prog, pull_args = build_data_pull_command(rt)
         self.assertEqual(pull_prog, "/usr/bin/npx")
-        self.assertEqual(pull_args, ["--yes", "mailwoman", "data", "pull", "candidate"])
+        self.assertEqual(pull_args, ["--yes", "mailwoman", "data", "pull", "places"])
 
     def test_build_process_env_prepends_exe_dir_and_sets_data_root(self) -> None:
         env = build_process_env({"PATH": "/usr/bin"}, executable="/opt/node/bin/mailwoman", data_root="/srv/mw-data")

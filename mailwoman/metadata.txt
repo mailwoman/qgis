@@ -3,13 +3,13 @@ name=Mailwoman Address Geocoder
 qgisMinimumVersion=3.34
 qgisMaximumVersion=4.99
 description=Geocode, parse, format, and reverse-geocode addresses with a Mailwoman API server.
-version=2.0.1
+version=2.1.0
 author=Teffen Ellis, Sister Software
 email=hello@sister.software
 about=Pure HTTP client plugin connecting QGIS to a local QGIS-managed Mailwoman server (default port 9895) or your team's Mailwoman API server. Licensed under GPL-2.0-or-later; contains zero Mailwoman engine code.
     Managed Local Server & Unified Settings (Settings > Options > Mailwoman):
     • Automatic local server lifecycle — detects your installed mailwoman CLI (or npx), starts localhost:9895 cleanly in the background, adopts any externally running server, and shuts down cleanly when QGIS exits
-    • One-click candidate data download and toggleable server log right inside Settings and the dock panel
+    • One-click places data download and toggleable server log right inside Settings and the dock panel
     • Remote server mode with QgsAuthManager / Bearer token auth and async connection testing
     Interactive Tools (Toolbar & Plugins > Mailwoman):
     • Search & Inspect Panel — geocode, parse, and format single addresses, bias to map center, zoom/pin, or save results to a temporary Mailwoman Pins layer
@@ -29,7 +29,8 @@ category=Vector
 experimental=False
 deprecated=False
 hasProcessingProvider=yes
-changelog=2.0.1 Align native HTTP API routes with Mailwoman's unprefixed server paths (/parse, /parse/batch, /geocode, /batch, /reverse, /format) on port 9895, with automatic cached /v1 fallback for Mailwoman v12.x servers.
+changelog=2.1.0 Align fully with Mailwoman v13.0.0: remove legacy /v1 route fallback (target unprefixed /parse, /parse/batch, /geocode, /batch, /reverse, /format directly on port 9895) and update the one-click gazetteer download to the renamed places bundle (mailwoman data pull places).
+    2.0.1 Align native HTTP API routes with Mailwoman's unprefixed server paths (/parse, /parse/batch, /geocode, /batch, /reverse, /format) on port 9895, with automatic cached /v1 fallback for Mailwoman v12.x servers.
     2.0.0 Major release: switch default local port to 9895, add QGIS-managed local Mailwoman server lifecycle (auto-detecting mailwoman/npx, starting localhost:9895 with --cpus 1, adopting external servers, clean exit teardown, and one-click candidate data download), redesign Settings > Options > Mailwoman into a unified Local vs Remote mode panel with collapsible advanced performance controls and inline Dock server banner, and add a distinct crosshair-pin icon for the Reverse Geocode on Map Click toolbar tool.
     1.1.0 Add Search & Inspect dockable panel, click-to-reverse-geocode map tool, Getting Started & Server Setup dialog, Mailwoman toolbar and Plugins menu shortcuts, Format and canonicalize addresses algorithm (POST /v1/format), optional Geocode provenance & QA columns, Reverse Geocode layers/limit filters and enriched hierarchy columns, actionable error messages, HTTP 429 rate-limit retry, shared endpoint capability cache, and updated default local endpoint to http://127.0.0.1:3000.
     1.0.4 Update plugin display name to Mailwoman Address Geocoder for plugins.qgis.org/plugins/mailwoman/.

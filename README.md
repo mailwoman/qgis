@@ -14,15 +14,15 @@ npm install -g mailwoman
 
 *(If you already have `npx` on your machine, the plugin can also run via `npx --yes mailwoman` automatically.)*
 
-2. Install **Mailwoman Address Geocoder** from the QGIS Plugins Repository (`https://plugins.qgis.org/plugins/mailwoman/`) or via **Plugins > Manage and Install Plugins > Install from ZIP** using a release archive (`mailwoman-2.0.1.zip`).
+2. Install **Mailwoman Address Geocoder** from the QGIS Plugins Repository (`https://plugins.qgis.org/plugins/mailwoman/`) or via **Plugins > Manage and Install Plugins > Install from ZIP** using a release archive (`mailwoman-2.1.0.zip`).
 3. Click the **Mailwoman** seal icon on the toolbar to open the **Search & Inspect** panel. In default **Local server (managed by QGIS)** mode, QGIS automatically starts `mailwoman serve --host 127.0.0.1 --port 9895 --cpus 1` in the background (or adopts an already-running server on port `9895`) and stops QGIS-started servers cleanly when QGIS exits.
-4. Click **Install Candidate Data** in the panel (or in **Settings > Options > Mailwoman**) to download gazetteer data for forward and reverse geocoding. Address parsing and formatting work immediately with zero data packs.
+4. Click **Install Places Data** in the panel (or in **Settings > Options > Mailwoman**) to download gazetteer data (`mailwoman data pull places`) for forward and reverse geocoding. Address parsing and formatting work immediately with zero data packs.
 
 ## Features
 
 ### Managed Local Server & Unified Settings (`Settings > Options > Mailwoman`)
 
-- **Local server (managed by QGIS)** *(default)* — Automatically detects your installed `mailwoman` CLI or `npx` across `PATH`, `nvm`, `volta`, `fnm`, Homebrew, and Windows npm directories; manages `http://127.0.0.1:9895` with **Start / Stop / Restart** controls, optional `MAILWOMAN_DATA_ROOT` folder picker, one-click **Install Candidate Data**, and a toggleable **Server Log**.
+- **Local server (managed by QGIS)** *(default)* — Automatically detects your installed `mailwoman` CLI or `npx` across `PATH`, `nvm`, `volta`, `fnm`, Homebrew, and Windows npm directories; manages `http://127.0.0.1:9895` with **Start / Stop / Restart** controls, optional `MAILWOMAN_DATA_ROOT` folder picker, one-click **Install Places Data**, and a toggleable **Server Log**.
 - **Remote or externally managed server** — Point at any team Mailwoman server URL with `QgsAuthManager` credential picker or Bearer token fallback and async `QgsTask` **Test Connection**.
 - **Advanced: Batching & Concurrency** — Collapsible section for batch size (`1..500`, default `100`), worker concurrency (`1..8`, default `4`), and request timeout (`30s`).
 
@@ -39,7 +39,7 @@ npm install -g mailwoman
 - **Reverse geocode points (`mailwoman:reverse`)** — Transforms points from any projected or geographic CRS to `EPSG:4326`, queries `GET /reverse` with optional `layers` and `limit` filters, and appends enriched hierarchy columns.
 - **Format and canonicalize addresses (`mailwoman:format`)** — Renders component columns into country-formatted postal addresses (`mw_formatted`) and deduplication keys (`mw_canonical_key`) via `POST /format`. Works without data packs.
 
-*(The HTTP client targets Mailwoman's unprefixed native routes by default and automatically falls back to `/v1/*` on Mailwoman v12.x servers. Mailwoman's unified server on port `9895` also exposes OGC API Features and DGGS directly to QGIS's built-in WFS / OGC API Features data source.)*
+*(Targets Mailwoman v13+ unprefixed native routes on port `9895`. Mailwoman's unified server on port `9895` also exposes OGC API Features and DGGS directly to QGIS's built-in WFS / OGC API Features data source.)*
 
 ## Development & Testing
 

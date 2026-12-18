@@ -265,11 +265,11 @@ class MailwomanOptionsPage(QgsOptionsPageWidget):
 
         group_layout.addLayout(form)
 
-        # Actions row: Pull candidate data + toggle log
+        # Actions row: Pull places data + toggle log
         tools_row = QHBoxLayout()
-        self.pull_data_btn = QPushButton("Install Candidate Data", group)
-        self.pull_data_btn.setToolTip("Downloads the candidate gazetteer so forward and reverse geocoding work locally")
-        self.pull_data_btn.clicked.connect(self._pull_candidate_data)
+        self.pull_data_btn = QPushButton("Install Places Data", group)
+        self.pull_data_btn.setToolTip("Downloads the places gazetteer so forward and reverse geocoding work locally")
+        self.pull_data_btn.clicked.connect(self._pull_places_data)
         tools_row.addWidget(self.pull_data_btn)
 
         self.toggle_log_btn = QPushButton("Show Server Log", group)
@@ -419,11 +419,11 @@ class MailwomanOptionsPage(QgsOptionsPageWidget):
         self._persist_local_fields()
         self._server_manager.start(force_restart=True)
 
-    def _pull_candidate_data(self) -> None:
+    def _pull_places_data(self) -> None:
         if self._server_manager is None:
             return
         self._persist_local_fields()
-        self._server_manager.pull_candidate_data()
+        self._server_manager.pull_places_data()
 
     def current_auth_config_id(self) -> str:
         if self.auth_select is not None:

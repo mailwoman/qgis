@@ -191,7 +191,7 @@ def build_serve_command(
 
 def build_data_pull_command(
     runtime: DetectedRuntime,
-    bundle: str = "candidate",
+    bundle: str = "places",
 ) -> tuple[str, list[str]]:
     """Build ``(program, argv)`` for ``mailwoman data pull <bundle>``."""
     args = [*runtime.args_prefix, "data", "pull", bundle]

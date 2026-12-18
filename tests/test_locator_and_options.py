@@ -28,7 +28,7 @@ class TestLocatorAndOptionsMetadata(unittest.TestCase):
         parser.read(meta_path, encoding="utf-8")
         general = parser["general"]
         self.assertEqual(general["name"], "Mailwoman Address Geocoder")
-        self.assertEqual(general["version"], "2.0.1")
+        self.assertEqual(general["version"], "2.1.0")
         self.assertEqual(general["qgisMinimumVersion"], "3.34")
         self.assertEqual(general["qgisMaximumVersion"], "4.99")
         self.assertNotIn("supportsQt6", general)

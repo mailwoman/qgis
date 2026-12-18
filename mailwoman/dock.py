@@ -348,7 +348,7 @@ class MailwomanDockWidget(QgsDockWidget):
         notice_layout.addWidget(self.notice_label)
 
         notice_btn_row = QHBoxLayout()
-        self.install_data_btn = QPushButton("Install Candidate Data", self.notice_frame)
+        self.install_data_btn = QPushButton("Install Places Data", self.notice_frame)
         self.install_data_btn.clicked.connect(self._handle_install_data)
         notice_btn_row.addWidget(self.install_data_btn)
 
@@ -437,7 +437,7 @@ class MailwomanDockWidget(QgsDockWidget):
             self.notice_frame.show()
         elif state in (STATE_RUNNING, STATE_EXTERNAL) and mgr.health is not None and not has_geocoding_data(mgr.health):
             self.notice_label.setText(
-                "Parse & Format are ready. Download candidate gazetteer data to enable forward and reverse geocoding."
+                "Parse & Format are ready. Download places gazetteer data to enable forward and reverse geocoding."
             )
             self.install_data_btn.show()
             self.install_data_btn.setEnabled(not mgr.is_pulling_data)
@@ -477,7 +477,7 @@ class MailwomanDockWidget(QgsDockWidget):
 
     def _handle_install_data(self) -> None:
         if self._server_manager is not None:
-            self._server_manager.pull_candidate_data()
+            self._server_manager.pull_places_data()
 
     def _copy_install_command(self) -> None:
         clipboard = QgsApplication.clipboard()
