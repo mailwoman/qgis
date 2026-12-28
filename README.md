@@ -14,7 +14,7 @@
 
 # Mailwoman Address Geocoder for QGIS
 
-A GPL-2.0-or-later pure-HTTP QGIS plugin that connects QGIS to a local QGIS-managed [Mailwoman](https://mailwoman.post) server (default port `9895`) or your organization's Mailwoman API server for interactive address inspection, click-to-reverse-geocoding, Locator search, and streaming batch Processing algorithms.
+A GPL-2.0-or-later pure-HTTP QGIS plugin that connects QGIS to a local QGIS-managed [Mailwoman](https://mailwoman.post) server (the offline address intelligence platform, default port `9895`) or your organization's Mailwoman API server for interactive address inspection, click-to-reverse-geocoding, Locator search, and streaming batch Processing algorithms.
 
 The plugin contains zero Mailwoman engine code and requires no third-party pip packages inside QGIS. It runs on QGIS 3.34 through 4.x (both Qt5 and Qt6).
 

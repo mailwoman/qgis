@@ -14,7 +14,7 @@
 
 # Geocodificatore di indirizzi Mailwoman per QGIS
 
-Un plugin QGIS puramente HTTP con licenza GPL-2.0-or-later che collega QGIS a un server locale [Mailwoman](https://mailwoman.post) gestito da QGIS (porta predefinita `9895`) o al server API Mailwoman della tua organizzazione per l'ispezione interattiva degli indirizzi, la geocodifica inversa al clic, la ricerca nella barra Locator e algoritmi di Processing batch in streaming.
+Un plugin QGIS puramente HTTP con licenza GPL-2.0-or-later che collega QGIS a un server locale [Mailwoman](https://mailwoman.post) gestito da QGIS (la piattaforma offline di intelligence per gli indirizzi, porta predefinita `9895`) o al server API Mailwoman della tua organizzazione per l'ispezione interattiva degli indirizzi, la geocodifica inversa al clic, la ricerca nella barra Locator e algoritmi di Processing batch in streaming.
 
 Il plugin non contiene codice del motore Mailwoman e non richiede pacchetti pip di terze parti in QGIS. Funziona su QGIS dalla 3.34 alla 4.x (sia Qt5 sia Qt6).
 

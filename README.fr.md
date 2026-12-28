@@ -14,7 +14,7 @@
 
 # Géocodeur d'adresses Mailwoman pour QGIS
 
-Une extension QGIS purement HTTP sous licence GPL-2.0-or-later qui connecte QGIS à un serveur local [Mailwoman](https://mailwoman.post) géré par QGIS (port par défaut `9895`) ou au serveur API Mailwoman de votre organisation, pour l'inspection interactive d'adresses, le géocodage inverse au clic, la recherche dans le Localisateur et des algorithmes de Traitement par lots en streaming.
+Une extension QGIS purement HTTP sous licence GPL-2.0-or-later qui connecte QGIS à un serveur local [Mailwoman](https://mailwoman.post) géré par QGIS (la plateforme d'intelligence d'adresses hors ligne, port par défaut `9895`) ou au serveur API Mailwoman de votre organisation, pour l'inspection interactive d'adresses, le géocodage inverse au clic, la recherche dans le Localisateur et des algorithmes de Traitement par lots en streaming.
 
 L'extension ne contient aucun code du moteur Mailwoman et ne nécessite aucun paquet pip tiers dans QGIS. Elle fonctionne sur QGIS 3.34 à 4.x (à la fois Qt5 et Qt6).
 

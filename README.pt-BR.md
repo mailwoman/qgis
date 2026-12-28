@@ -14,7 +14,7 @@
 
 # Geocodificador de Endereços Mailwoman para QGIS
 
-Um complemento QGIS puramente HTTP sob licença GPL-2.0-or-later que conecta o QGIS a um servidor local [Mailwoman](https://mailwoman.post) gerenciado pelo QGIS (porta padrão `9895`) ou ao servidor da API Mailwoman da sua organização para inspeção interativa de endereços, geocodificação reversa por clique, pesquisa no Localizador e algoritmos de Processamento em lote por streaming.
+Um complemento QGIS puramente HTTP sob licença GPL-2.0-or-later que conecta o QGIS a um servidor local [Mailwoman](https://mailwoman.post) gerenciado pelo QGIS (a plataforma offline de inteligência de endereços, porta padrão `9895`) ou ao servidor da API Mailwoman da sua organização para inspeção interativa de endereços, geocodificação reversa por clique, pesquisa no Localizador e algoritmos de Processamento em lote por streaming.
 
 O complemento contém zero código do motor Mailwoman e não exige pacotes pip de terceiros dentro do QGIS. Funciona do QGIS 3.34 ao 4.x (tanto Qt5 quanto Qt6).
 

@@ -14,7 +14,7 @@
 
 # QGIS용 Mailwoman 주소 지오코더
 
-QGIS를 로컬 QGIS 관리 [Mailwoman](https://mailwoman.post) 서버(기본 포트 `9895`) 또는 조직의 Mailwoman API 서버에 연결하여 대화형 주소 검사, 클릭 기반 역지오코딩, 로케이터(Locator) 검색, 스트리밍 일괄 처리(Processing) 알고리즘을 제공하는 GPL-2.0-or-later 라이선스의 순수 HTTP QGIS 플러그인입니다.
+QGIS를 로컬 QGIS 관리 [Mailwoman](https://mailwoman.post) 서버(오프라인 주소 인텔리전스 플랫폼, 기본 포트 `9895`) 또는 조직의 Mailwoman API 서버에 연결하여 대화형 주소 검사, 클릭 기반 역지오코딩, 로케이터(Locator) 검색, 스트리밍 일괄 처리(Processing) 알고리즘을 제공하는 GPL-2.0-or-later 라이선스의 순수 HTTP QGIS 플러그인입니다.
 
 이 플러그인에는 Mailwoman 엔진 코드가 전혀 포함되어 있지 않으며 QGIS 내부에 서드파티 pip 패키지도 필요하지 않습니다. QGIS 3.34부터 4.x(Qt5 및 Qt6 모두)에서 동작합니다.
 

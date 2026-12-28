@@ -14,7 +14,7 @@
 
 # 適用於 QGIS 的 Mailwoman 地址地理編碼器
 
-一款採 GPL-2.0-or-later 授權的純 HTTP QGIS 外掛程式，可將 QGIS 連線至由 QGIS 託管的本機 [Mailwoman](https://mailwoman.post) 伺服器（預設埠 `9895`）或貴組織的 Mailwoman API 伺服器，提供互動式地址檢視、點擊反向地理編碼、定位器（Locator）搜尋與串流批次處理演算法。
+一款採 GPL-2.0-or-later 授權的純 HTTP QGIS 外掛程式，可將 QGIS 連線至由 QGIS 託管的本機 [Mailwoman](https://mailwoman.post) 伺服器（離線地址智慧平台，預設埠 `9895`）或貴組織的 Mailwoman API 伺服器，提供互動式地址檢視、點擊反向地理編碼、定位器（Locator）搜尋與串流批次處理演算法。
 
 此外掛程式不包含任何 Mailwoman 引擎程式碼，也不需要在 QGIS 內安裝第三方 pip 套件，支援 QGIS 3.34 至 4.x（同時相容 Qt5 與 Qt6）。
 

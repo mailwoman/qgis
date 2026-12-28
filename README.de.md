@@ -14,7 +14,7 @@
 
 # Mailwoman Adress-Geocoder für QGIS
 
-Ein reines HTTP-QGIS-Plugin unter GPL-2.0-or-later, das QGIS mit einem lokalen, von QGIS verwalteten [Mailwoman](https://mailwoman.post)-Server (Standardport `9895`) oder dem Mailwoman-API-Server Ihrer Organisation verbindet – für interaktive Adressprüfung, Klick-Rückwärts-Geokodierung, Locator-Suche und Streaming-Batch-Verarbeitungsalgorithmen.
+Ein reines HTTP-QGIS-Plugin unter GPL-2.0-or-later, das QGIS mit einem lokalen, von QGIS verwalteten [Mailwoman](https://mailwoman.post)-Server (der Offline-Plattform für Adressintelligenz, Standardport `9895`) oder dem Mailwoman-API-Server Ihrer Organisation verbindet – für interaktive Adressprüfung, Klick-Rückwärts-Geokodierung, Locator-Suche und Streaming-Batch-Verarbeitungsalgorithmen.
 
 Das Plugin enthält keinerlei Mailwoman-Engine-Code und benötigt keine Drittanbieter-pip-Pakete innerhalb von QGIS. Es läuft unter QGIS 3.34 bis 4.x (sowohl Qt5 als auch Qt6).
 

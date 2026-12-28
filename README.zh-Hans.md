@@ -14,7 +14,7 @@
 
 # 适用于 QGIS 的 Mailwoman 地址地理编码器
 
-一款遵循 GPL-2.0-or-later 许可的纯 HTTP QGIS 插件，可将 QGIS 连接到本地由 QGIS 托管的 [Mailwoman](https://mailwoman.post) 服务器（默认端口 `9895`）或您所在组织的 Mailwoman API 服务器，支持交互式地址检查、地图点击逆向地理编码、定位器（Locator）搜索以及流式批量处理算法。
+一款遵循 GPL-2.0-or-later 许可的纯 HTTP QGIS 插件，可将 QGIS 连接到本地由 QGIS 托管的 [Mailwoman](https://mailwoman.post) 服务器（离线地址智能平台，默认端口 `9895`）或您所在组织的 Mailwoman API 服务器，支持交互式地址检查、地图点击逆向地理编码、定位器（Locator）搜索以及流式批量处理算法。
 
 本插件不含任何 Mailwoman 引擎代码，也无需在 QGIS 内安装任何第三方 pip 包。支持 QGIS 3.34 至 4.x（同时兼容 Qt5 与 Qt6）。
 
