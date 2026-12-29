@@ -28,7 +28,7 @@ npm install -g mailwoman
 
 *(기기에 이미 `npx`가 설치되어 있다면 플러그인이 자동으로 `npx --yes mailwoman`을 통해 실행할 수도 있습니다.)*
 
-2. QGIS 플러그인 저장소(`https://plugins.qgis.org/plugins/mailwoman/`) 또는 **Plugins > Manage and Install Plugins > Install from ZIP**에서 릴리스 아카이브(`mailwoman-2.1.0.zip`)를 사용해 **Mailwoman Address Geocoder**를 설치합니다.
+2. QGIS 플러그인 저장소(`https://plugins.qgis.org/plugins/mailwoman/`) 또는 **Plugins > Manage and Install Plugins > Install from ZIP**에서 릴리스 아카이브(`mailwoman-2.1.1.zip`)를 사용해 **Mailwoman Address Geocoder**를 설치합니다.
 3. 도구 모음의 **Mailwoman** 인장 아이콘을 클릭해 **Search & Inspect** 패널을 엽니다. 기본 **Local server (managed by QGIS)** 모드에서는 QGIS가 백그라운드에서 `mailwoman serve --host 127.0.0.1 --port 9895 --cpus 1`을 자동 시작(또는 포트 `9895`에서 이미 실행 중인 서버를 연결)하고, QGIS 종료 시 QGIS가 시작한 서버를 깔끔하게 중지합니다.
 4. 패널(또는 **Settings > Options > Mailwoman**)에서 **Install Places Data**를 클릭해 정방향 및 역방향 지오코딩용 지명 사전 데이터(`mailwoman data pull places`)를 다운로드합니다. 주소 파싱과 포맷팅은 데이터 팩 없이도 즉시 동작합니다.
 

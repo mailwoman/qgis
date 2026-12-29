@@ -28,7 +28,7 @@ npm install -g mailwoman
 
 *(すでにマシンに `npx` が導入されている場合、プラグインは `npx --yes mailwoman` 経由でも自動起動できます。)*
 
-2. QGIS プラグインリポジトリ（`https://plugins.qgis.org/plugins/mailwoman/`）から **Mailwoman Address Geocoder** をインストールするか、**Plugins > Manage and Install Plugins > Install from ZIP** でリリースアーカイブ（`mailwoman-2.1.0.zip`）からインストールします。
+2. QGIS プラグインリポジトリ（`https://plugins.qgis.org/plugins/mailwoman/`）から **Mailwoman Address Geocoder** をインストールするか、**Plugins > Manage and Install Plugins > Install from ZIP** でリリースアーカイブ（`mailwoman-2.1.1.zip`）からインストールします。
 3. ツールバーの **Mailwoman** シールアイコンをクリックして **Search & Inspect** パネルを開きます。デフォルトの **Local server (managed by QGIS)** モードでは、QGIS がバックグラウンドで `mailwoman serve --host 127.0.0.1 --port 9895 --cpus 1` を自動起動（またはポート `9895` で既に起動中のサーバーを利用）し、QGIS 終了時に QGIS が起動したサーバーを安全に停止します。
 4. パネル内（または **Settings > Options > Mailwoman**）で **Install Places Data** をクリックし、フォワードおよびリバースジオコーディング用のガゼティアデータ（`mailwoman data pull places`）をダウンロードします。住所パースとフォーマットはデータパックなしですぐに利用できます。
 

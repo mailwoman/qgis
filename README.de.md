@@ -28,7 +28,7 @@ npm install -g mailwoman
 
 *(Wenn `npx` bereits auf Ihrem Rechner vorhanden ist, kann das Plugin automatisch auch über `npx --yes mailwoman` ausgeführt werden.)*
 
-2. Installieren Sie **Mailwoman Address Geocoder** über das QGIS Plugins Repository (`https://plugins.qgis.org/plugins/mailwoman/`) oder über **Plugins > Manage and Install Plugins > Install from ZIP** mit einem Release-Archiv (`mailwoman-2.1.0.zip`).
+2. Installieren Sie **Mailwoman Address Geocoder** über das QGIS Plugins Repository (`https://plugins.qgis.org/plugins/mailwoman/`) oder über **Plugins > Manage and Install Plugins > Install from ZIP** mit einem Release-Archiv (`mailwoman-2.1.1.zip`).
 3. Klicken Sie in der Werkzeugleiste auf das **Mailwoman**-Siegel-Symbol, um das Panel **Search & Inspect** zu öffnen. Im Standardmodus **Local server (managed by QGIS)** startet QGIS automatisch `mailwoman serve --host 127.0.0.1 --port 9895 --cpus 1` im Hintergrund (oder übernimmt einen bereits laufenden Server auf Port `9895`) und beendet von QGIS gestartete Server beim Schließen von QGIS sauber.
 4. Klicken Sie im Panel (oder unter **Settings > Options > Mailwoman**) auf **Install Places Data**, um Gazetteer-Daten (`mailwoman data pull places`) für die Vorwärts- und Rückwärts-Geokodierung herunterzuladen. Adress-Parsing und -Formatierung funktionieren sofort ohne Datenpakete.
 

@@ -37,7 +37,7 @@ def _read_plugin_version() -> str:
                     return version
     except OSError as exc:
         _LOG.debug("Could not read version from metadata.txt: %s", exc)
-    return "2.1.0"
+    return "2.1.1"
 
 
 #: Default port for local ``mailwoman serve`` instances.

@@ -29,7 +29,7 @@ class TestClientKeepAliveAndAuth(unittest.TestCase):
 
     def test_defaults_and_user_agent(self) -> None:
         self.assertEqual(DEFAULT_ENDPOINT, "http://127.0.0.1:9895")
-        self.assertEqual(USER_AGENT, "mailwoman-qgis/2.1.0")
+        self.assertEqual(USER_AGENT, "mailwoman-qgis/2.1.1")
 
     def test_stdlib_transport_reuses_keep_alive_connection(self) -> None:
         with FakeServer() as server:

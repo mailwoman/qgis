@@ -30,7 +30,7 @@ npm install -g mailwoman
 
 *(إذا كان `npx` متوفرًا بالفعل على جهازك، يمكن للإضافة أيضًا التشغيل تلقائيًا عبر `npx --yes mailwoman`.)*
 
-2. ثبّت **Mailwoman Address Geocoder** من مستودع إضافات QGIS (`https://plugins.qgis.org/plugins/mailwoman/`) أو عبر **Plugins > Manage and Install Plugins > Install from ZIP** باستخدام أرشيف إصدار (`mailwoman-2.1.0.zip`).
+2. ثبّت **Mailwoman Address Geocoder** من مستودع إضافات QGIS (`https://plugins.qgis.org/plugins/mailwoman/`) أو عبر **Plugins > Manage and Install Plugins > Install from ZIP** باستخدام أرشيف إصدار (`mailwoman-2.1.1.zip`).
 3. انقر على أيقونة ختم **Mailwoman** في شريط الأدوات لفتح لوحة **Search & Inspect**. في الوضع الافتراضي **Local server (managed by QGIS)**، يشغّل QGIS تلقائيًا `mailwoman serve --host 127.0.0.1 --port 9895 --cpus 1` في الخلفية (أو يعتمد خادمًا يعمل بالفعل على المنفذ `9895`) ويوقف الخوادم التي بدأها QGIS بسلاسة عند إغلاق QGIS.
 4. انقر على **Install Places Data** في اللوحة (أو في **Settings > Options > Mailwoman**) لتنزيل بيانات الدليل الجغرافي (`mailwoman data pull places`) اللازمة للترميز الجغرافي الأمامي والعكسي. يعمل تحليل العناوين وتنسيقها فورًا دون أي حزم بيانات.
 

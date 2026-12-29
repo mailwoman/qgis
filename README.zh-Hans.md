@@ -28,7 +28,7 @@ npm install -g mailwoman
 
 *(如果您的计算机上已有 `npx`，插件也可以通过 `npx --yes mailwoman` 自动运行。)*
 
-2. 从 QGIS 插件仓库（`https://plugins.qgis.org/plugins/mailwoman/`）安装 **Mailwoman Address Geocoder**，或通过 **Plugins > Manage and Install Plugins > Install from ZIP** 使用发行归档文件（`mailwoman-2.1.0.zip`）进行安装。
+2. 从 QGIS 插件仓库（`https://plugins.qgis.org/plugins/mailwoman/`）安装 **Mailwoman Address Geocoder**，或通过 **Plugins > Manage and Install Plugins > Install from ZIP** 使用发行归档文件（`mailwoman-2.1.1.zip`）进行安装。
 3. 点击工具栏上的 **Mailwoman** 印章图标打开 **Search & Inspect** 面板。在默认的 **Local server (managed by QGIS)** 模式下，QGIS 会自动在后台启动 `mailwoman serve --host 127.0.0.1 --port 9895 --cpus 1`（或接管已在端口 `9895` 上运行的服务器），并在退出 QGIS 时干净地停止由 QGIS 启动的服务器。
 4. 在面板中（或在 **Settings > Options > Mailwoman** 中）点击 **Install Places Data** 以下载用于正向和逆向地理编码的地名库数据（`mailwoman data pull places`）。地址解析和格式化无需任何数据包即可立即使用。
 
