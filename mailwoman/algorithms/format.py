@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Processing algorithm: format and canonicalize parsed address components via ``POST /format``."""
+"""Processing algorithm: format parsed address components via ``POST /format``."""
 
 from __future__ import annotations
 
@@ -53,12 +53,12 @@ class FormatAlgorithm(MailwomanAlgorithm):
         return "format"
 
     def displayName(self) -> str:
-        return "Format and canonicalize addresses"
+        return "Format addresses"
 
     def shortHelpString(self) -> str:
         return (
             "Renders parsed address component columns into country-formatted postal addresses "
-            "(mw_formatted) and deterministic deduplication keys (mw_canonical_key) via POST /format.\n\n"
+            "(mw_formatted) via POST /format.\n\n"
             "Works immediately on any Mailwoman server, even without geocoding data packs. "
             "Column selectors default to the mw_* columns produced by 'Parse addresses into components' "
             "and 'Geocode addresses'."

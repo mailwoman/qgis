@@ -583,7 +583,7 @@ class MailwomanClient:
                 return
             yield from self.geocode_batch(chunk, input_mode=input_mode)
 
-    # --- Formatting & canonicalization ---
+    # --- Formatting ---
 
     def format_address(
         self,
@@ -592,7 +592,7 @@ class MailwomanClient:
         *,
         options: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """``POST /format``: render parsed components into a postal address and canonical key."""
+        """``POST /format``: render parsed components into a country-formatted postal address."""
         clean: dict[str, str | list[str]] = {}
         for key, value in components.items():
             if isinstance(value, str):

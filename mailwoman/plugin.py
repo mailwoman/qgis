@@ -126,7 +126,7 @@ class MailwomanPlugin:
             ("Geocode Address Layer…", "mailwoman:geocode", seal_icon),
             ("Parse Address Layer…", "mailwoman:parse", seal_icon),
             ("Reverse Geocode Point Layer…", "mailwoman:reverse", reverse_icon),
-            ("Format && Canonicalize Addresses…", "mailwoman:format", seal_icon),
+            ("Format Addresses…", "mailwoman:format", seal_icon),
         ):
             alg_action = QAction(icon, label, parent)
             alg_action.triggered.connect(lambda _checked=False, aid=alg_id: self.open_algorithm(aid))

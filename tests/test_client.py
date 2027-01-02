@@ -183,7 +183,8 @@ class TestClientKeepAliveAndAuth(unittest.TestCase):
                     "us",
                 )
             self.assertIn("233 S Wacker Dr", res["formatted"])
-            self.assertTrue(res["canonicalKey"].startswith("US|"))
+            self.assertEqual(res["lines"][0], "233 S Wacker Dr")
+            self.assertNotIn("canonicalKey", res)
 
     def test_reverse_endpoint_with_layers_and_limit(self) -> None:
         with FakeServer() as server:

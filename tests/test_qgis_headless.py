@@ -294,7 +294,7 @@ class TestQgisHeadless(unittest.TestCase):
             )
         by_id = {f["id"]: f for f in out.getFeatures()}
         self.assertIn("233 S Wacker Dr", by_id[1]["mw_formatted"])
-        self.assertTrue(str(by_id[1]["mw_canonical_key"]).startswith("US|"))
+        self.assertEqual(out.fields().indexOf("mw_canonical_key"), -1)
         self.assertEqual(by_id[2]["mw_error"], "No non-empty address components")
 
     def test_reverse_geocode_transforms_epsg3857_and_respects_layers_limit(self) -> None:

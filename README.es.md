@@ -51,7 +51,7 @@ npm install -g mailwoman
 - **Geocode addresses (`mailwoman:geocode`)** — Evalúa un campo o una expresión de QGIS, procesa entidades en streaming por bloques acotados con solicitudes `POST /batch` concurrentes con keep-alive y genera puntos WGS 84 (`EPSG:4326`) con componentes analizados, nivel, estado epistémico, fuente, atribución y columnas opcionales de procedencia y control de calidad.
 - **Parse addresses into components (`mailwoman:parse`)** — Divide campos o expresiones de direcciones en columnas estructuradas `mw_*` conservando la geometría y el SRC. Funciona sin paquetes de datos.
 - **Reverse geocode points (`mailwoman:reverse`)** — Transforma puntos desde cualquier SRC proyectado o geográfico a `EPSG:4326`, consulta `GET /reverse` con filtros opcionales `layers` y `limit`, y añade columnas de jerarquía enriquecidas.
-- **Format and canonicalize addresses (`mailwoman:format`)** — Convierte columnas de componentes en direcciones postales formateadas según el país (`mw_formatted`) y claves de deduplicación (`mw_canonical_key`) mediante `POST /format`. Funciona sin paquetes de datos.
+- **Format addresses (`mailwoman:format`)** — Convierte columnas de componentes en direcciones postales formateadas según el país (`mw_formatted`) mediante `POST /format`. Funciona sin paquetes de datos.
 
 *(Dirigido a las rutas nativas sin prefijo de Mailwoman v13+ en el puerto `9895`. El servidor unificado de Mailwoman en el puerto `9895` también expone OGC API Features y DGGS directamente a la fuente de datos WFS / OGC API Features integrada de QGIS.)*
 
