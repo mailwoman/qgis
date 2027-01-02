@@ -19,7 +19,7 @@ about=Pure HTTP client plugin connecting QGIS to a local QGIS-managed Mailwoman 
     • Geocode addresses — streaming concurrent batch geocoding with optional provenance & QA columns
     • Parse addresses into components — split addresses into labelled component columns
     • Reverse geocode points — automatic CRS transform to WGS 84 with optional layer/limit filters
-    • Format and canonicalize addresses — render country-formatted postal addresses and canonical deduplication keys
+    • Format addresses — render country-formatted postal addresses
 tracker=https://github.com/mailwoman/qgis/issues
 repository=https://github.com/mailwoman/qgis
 homepage=https://mailwoman.post/guides/use-qgis-plugin

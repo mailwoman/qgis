@@ -149,11 +149,11 @@ class TestResultMapping(unittest.TestCase):
 
     def test_format_attributes_ok_and_error(self) -> None:
         row = format_attributes(
-            {"formatted": "233 S Wacker Dr\nChicago IL 60606", "canonicalKey": "US|233|s wacker dr"}
+            {"formatted": "233 S Wacker Dr\nChicago IL 60606", "lines": ["233 S Wacker Dr", "Chicago IL 60606"]}
         )
         self.assertEqual(set(row.keys()), {f.name for f in FORMAT_FIELDS})
         self.assertEqual(row["mw_formatted"], "233 S Wacker Dr\nChicago IL 60606")
-        self.assertEqual(row["mw_canonical_key"], "US|233|s wacker dr")
+        self.assertNotIn("mw_canonical_key", row)
         self.assertIsNone(row["mw_error"])
 
         errored = format_attributes(None, "Country code is required")

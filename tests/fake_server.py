@@ -280,12 +280,9 @@ def format_result(components: dict[str, Any], country: str) -> dict[str, Any]:
     city_parts = [str(components[k]) for k in ("locality", "region", "postcode") if components.get(k)]
     line2 = " ".join(city_parts).strip()
     lines = [line for line in (line1, line2, country.upper()) if line]
-    key_parts = [
-        f"{k}={str(v).strip().lower()}" for k, v in sorted(components.items()) if isinstance(v, str) and v.strip()
-    ]
     return {
         "formatted": "\n".join(lines),
-        "canonicalKey": f"{country.upper()}|" + "|".join(key_parts),
+        "lines": lines,
     }
 
 

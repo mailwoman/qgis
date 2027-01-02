@@ -123,7 +123,6 @@ REVERSE_FIELDS: tuple[FieldSpec, ...] = (
 #: Output columns added by ``FormatAlgorithm``.
 FORMAT_FIELDS: tuple[FieldSpec, ...] = (
     FieldSpec("mw_formatted", "string", "Country-formatted postal address"),
-    FieldSpec("mw_canonical_key", "string", "Canonical deduplication key"),
     FieldSpec("mw_error", "string", "Error message for this row, if any"),
 )
 
@@ -370,5 +369,4 @@ def format_attributes(response: Mapping[str, Any] | None, error: str | None = No
         return row
 
     row["mw_formatted"] = _str(response.get("formatted"))
-    row["mw_canonical_key"] = _str(response.get("canonicalKey")) or _str(response.get("canonical_key"))
     return row

@@ -51,7 +51,7 @@ npm install -g mailwoman
 - **Geocode addresses (`mailwoman:geocode`)** — 필드 또는 QGIS 표현식을 평가하고, 동시 keep-alive `POST /batch` 요청으로 제한된 청크 단위 스트리밍 처리를 수행하여 파싱된 구성 요소, 티어, 인식 상태, 출처, 크레딧 및 선택적 출처 추적/QA 컬럼이 포함된 WGS 84(`EPSG:4326`) 포인트를 출력합니다.
 - **Parse addresses into components (`mailwoman:parse`)** — 지오메트리와 CRS를 유지한 채 주소 필드나 표현식을 구조화된 `mw_*` 컬럼으로 분리합니다. 데이터 팩 없이 동작합니다.
 - **Reverse geocode points (`mailwoman:reverse`)** — 모든 투영 또는 지리 CRS의 포인트를 `EPSG:4326`으로 변환하고 선택적 `layers` 및 `limit` 필터로 `GET /reverse`를 조회하여 행정 계층 컬럼을 추가합니다.
-- **Format and canonicalize addresses (`mailwoman:format`)** — `POST /format`을 통해 구성 요소 컬럼을 국가별 우편 주소 형식(`mw_formatted`)과 중복 제거 키(`mw_canonical_key`)로 변환합니다. 데이터 팩 없이 동작합니다.
+- **Format addresses (`mailwoman:format`)** — `POST /format`을 통해 구성 요소 컬럼을 국가별 우편 주소 형식(`mw_formatted`)으로 변환합니다. 데이터 팩 없이 동작합니다.
 
 *(포트 `9895`의 Mailwoman v13+ 비접두사 네이티브 라우트를 대상으로 합니다. 포트 `9895`의 Mailwoman 통합 서버는 OGC API Features와 DGGS도 QGIS 내장 WFS / OGC API Features 데이터 소스에 직접 제공합니다.)*
 

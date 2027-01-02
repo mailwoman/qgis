@@ -51,7 +51,7 @@ npm install -g mailwoman
 - **Geocode addresses (`mailwoman:geocode`)** — 计算字段或 QGIS 表达式，使用并发 keep-alive `POST /batch` 请求按有界分块流式处理要素，输出包含解析后组件、级别、认知状态、来源、署名以及可选溯源和质检列的 WGS 84（`EPSG:4326`）点要素。
 - **Parse addresses into components (`mailwoman:parse`)** — 将地址字段或表达式拆分为结构化的 `mw_*` 列，同时保留几何图形和坐标系（CRS）。无需数据包即可运行。
 - **Reverse geocode points (`mailwoman:reverse`)** — 将任意投影或地理坐标系的点转换为 `EPSG:4326`，使用可选的 `layers` 和 `limit` 过滤器查询 `GET /reverse`，并追加丰富的行政层级列。
-- **Format and canonicalize addresses (`mailwoman:format`)** — 通过 `POST /format` 将组件列渲染为符合各国规范的邮政地址（`mw_formatted`）及去重键（`mw_canonical_key`）。无需数据包即可运行。
+- **Format addresses (`mailwoman:format`)** — 通过 `POST /format` 将组件列渲染为符合各国规范的邮政地址（`mw_formatted`）。无需数据包即可运行。
 
 *(面向端口 `9895` 上的 Mailwoman v13+ 无前缀原生路由。端口 `9895` 上的 Mailwoman 统一服务器还可直接向 QGIS 内置的 WFS / OGC API Features 数据源提供 OGC API Features 和 DGGS 服务。)*
 
